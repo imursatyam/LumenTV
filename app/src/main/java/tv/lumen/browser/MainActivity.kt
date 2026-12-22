@@ -1371,14 +1371,18 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun unwrapRedirect(u: Uri): Uri = try {
-        for (k in listOf("uddg", "url", "target", "dest", "redirect", "goto")) {
-            val v = u.getQueryParameter(k)
-            if (!v.isNullOrEmpty() && (v.startsWith("http://") || v.startsWith("https://"))) return Uri.parse(v)
+    private fun unwrapRedirect(u: Uri): Uri {
+        return try {
+            for (k in listOf("uddg", "url", "target", "dest", "redirect", "goto")) {
+                val v = u.getQueryParameter(k)
+                if (!v.isNullOrEmpty() && (v.startsWith("http://") || v.startsWith("https://"))) {
+                    return Uri.parse(v)
+                }
+            }
+            u
+        } catch (_: Exception) {
+            u
         }
-        u
-    } catch (_: Exception) {
-        u
     }
 
     private fun navAllowed(rawUri: Uri, gesture: Boolean): Boolean {
