@@ -20,8 +20,12 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
@@ -33,6 +37,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -65,7 +70,7 @@ class MainActivity : AppCompatActivity() {
     enum class Screen { HOME, BROWSE, TABS, DOWNLOADS, HISTORY, SHIELD, SETTINGS }
 
     companion object {
-        const val APP_VERSION = "6.1.0"
+        const val APP_VERSION = "7.0.0"
         const val MAX_TABS = 8
         const val MAX_HISTORY = 120
         const val AUTO_UPDATE_MS = 7L * 24 * 60 * 60 * 1000
@@ -80,10 +85,11 @@ class MainActivity : AppCompatActivity() {
             "Pine (Forest Dark)" to R.style.Theme_Prism_Pine
         )
 
+        // Smooth cursor speeds in dp/frame base and max (at ~60fps)
         val CURSOR_SPEEDS = listOf(
-            "Slow" to (22f to 46f),
-            "Normal" to (36f to 76f),
-            "Fast" to (58f to 116f)
+            "Slow" to (3.5f to 10f),
+            "Normal" to (5.5f to 16f),
+            "Fast" to (8.5f to 24f)
         )
 
         // Only invert pages whose effective background is actually bright (prevents flipping dark sites white)
@@ -273,8 +279,14 @@ class MainActivity : AppCompatActivity() {
     // Views — Lists & Adapters
     private lateinit var bookmarksAdapter: BookmarksAdapter
     private lateinit var tabsAdapter: TabsAdapter
+    private lateinit var privateTabsAdapter: TabsAdapter
     private lateinit var downloadsAdapter: DownloadsAdapter
     private lateinit var historyAdapter: HistoryAdapter
+    private lateinit var tabsRegularHeader: TextView
+    private lateinit var tabsPrivateHeader: TextView
+    private lateinit var regularTabsEmptyText: TextView
+    private lateinit var privateTabsEmptyText: TextView
+    private lateinit var closeAllPrivateBtn: Button
     private lateinit var dlEmptyText: TextView
     private lateinit var histEmptyText: TextView
     private lateinit var dlUrlInput: EditText
@@ -288,6 +300,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swSite: Switch
     private lateinit var swCos: Switch
     private lateinit var swGuard: Switch
+    private lateinit var swStrictRedirect: Switch
     private lateinit var swDarkWeb: Switch
     private lateinit var swDesktop: Switch
     private lateinit var swAutoHide: Switch
@@ -332,12 +345,105 @@ class MainActivity : AppCompatActivity() {
     private var uiRefreshPending = false
     private var clockTicking = false
     private var customView: View? = null
+    private var customContainer: FrameLayout? = null
+    private var customCursor: View? = null
     private var customCb: WebChromeClient.CustomViewCallback? = null
+    private var savedSystemUiFlags = 0
+    private var rootViewDescendantFocus = ViewGroup.FOCUS_AFTER_DESCENDANTS
     private var cx = 420f
     private var cy = 240f
+    private var cursorHeldDir = 0 // 0=none, KeyEvent.KEYCODE_DPAD_*
+    private var cursorHoldStartMs = 0L
+    private var cursorAnimRunning = false
+    private var cursorLastHoverMs = 0L
     private var zoomPercent = 100
     private var dialogOpen = false
     private var latestReleaseUrl: String? = null
+
+    private val hideFullscreenCursorRunnable = Runnable {
+        customCursor?.animate()?.alpha(0f)?.setDuration(250)?.withEndAction {
+            customCursor?.visibility = View.GONE
+            customCursor?.alpha = 1f
+        }?.start()
+    }
+
+    private val cursorFrameRunnable = object : Runnable {
+        override fun run() {
+            if (cursorHeldDir == 0 || isExiting) {
+                cursorAnimRunning = false
+                return
+            }
+            val inFs = customContainer != null && customView != null
+            val targetView: View = if (inFs) customContainer!! else web
+            if (!inFs && (currentScreen != Screen.BROWSE || !web.hasFocus())) {
+                stopCursorMove()
+                return
+            }
+            val density = resources.displayMetrics.density
+            val (baseDp, maxDp) = cursorSpeedPair().second
+            val heldMs = (SystemClock.uptimeMillis() - cursorHoldStartMs).coerceAtLeast(0L)
+            // Smooth cubic-ish ramp from base speed to max speed over ~650ms
+            val t = (heldMs / 650f).coerceIn(0f, 1f)
+            val accel = t * t * (3f - 2f * t)
+            val step = (baseDp + (maxDp - baseDp) * accel) * density
+
+            val maxW = (targetView.width - dp(4)).toFloat().coerceAtLeast(0f)
+            val maxH = (targetView.height - dp(4)).toFloat().coerceAtLeast(0f)
+
+            var moved = false
+            when (cursorHeldDir) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    if (!inFs && cx <= 0f) {
+                        stopCursorMove()
+                        navRail.visibility = View.VISIBLE
+                        railDivider.visibility = View.VISIBLE
+                        railBrowse.requestFocus()
+                        return
+                    }
+                    val next = (cx - step).coerceAtLeast(0f)
+                    if (next != cx) { cx = next; moved = true }
+                }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    val next = (cx + step).coerceAtMost(maxW)
+                    if (next != cx) { cx = next; moved = true }
+                }
+                KeyEvent.KEYCODE_DPAD_UP -> {
+                    if (cy <= 0f) {
+                        if (!inFs) {
+                            if (web.canScrollVertically(-1)) {
+                                web.scrollBy(0, (-step * 1.8f).toInt().coerceAtMost(-1))
+                            } else {
+                                stopCursorMove()
+                                urlBar.requestFocus()
+                                return
+                            }
+                        }
+                    } else {
+                        val next = (cy - step).coerceAtLeast(0f)
+                        if (next != cy) { cy = next; moved = true }
+                    }
+                }
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    if (cy >= maxH) {
+                        if (!inFs) {
+                            web.scrollBy(0, (step * 1.8f).toInt().coerceAtLeast(1))
+                        }
+                    } else {
+                        val next = (cy + step).coerceAtMost(maxH)
+                        if (next != cy) { cy = next; moved = true }
+                    }
+                }
+            }
+
+            if (moved) {
+                moveCursor(showHover = true)
+            }
+            if (inFs) {
+                revealFullscreenCursor()
+            }
+            targetView.postOnAnimation(this)
+        }
+    }
 
     private val voiceLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
@@ -491,6 +597,11 @@ class MainActivity : AppCompatActivity() {
         homeSearch = findViewById(R.id.homeSearch)
         homeUpdateBanner = findViewById(R.id.homeUpdateBanner)
 
+        tabsRegularHeader = findViewById(R.id.tabsRegularHeader)
+        tabsPrivateHeader = findViewById(R.id.tabsPrivateHeader)
+        regularTabsEmptyText = findViewById(R.id.regularTabsEmptyText)
+        privateTabsEmptyText = findViewById(R.id.privateTabsEmptyText)
+        closeAllPrivateBtn = findViewById(R.id.closeAllPrivateBtn)
         dlEmptyText = findViewById(R.id.dlEmptyText)
         histEmptyText = findViewById(R.id.histEmptyText)
         dlUrlInput = findViewById(R.id.dlUrlInput)
@@ -503,6 +614,7 @@ class MainActivity : AppCompatActivity() {
         swSite = findViewById(R.id.swSite)
         swCos = findViewById(R.id.swCos)
         swGuard = findViewById(R.id.swGuard)
+        swStrictRedirect = findViewById(R.id.swStrictRedirect)
         swDarkWeb = findViewById(R.id.swDarkWeb)
         swDesktop = findViewById(R.id.swDesktop)
         swAutoHide = findViewById(R.id.swAutoHide)
@@ -534,8 +646,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun switchScreen(screen: Screen) {
+        stopCursorMove()
         if (currentScreen == Screen.BROWSE && screen != Screen.BROWSE) {
             captureActiveTabPreview()
+            hideKeyboard()
         }
         currentScreen = screen
         browseContainer.visibility = if (screen == Screen.BROWSE) View.VISIBLE else View.GONE
@@ -563,17 +677,63 @@ class MainActivity : AppCompatActivity() {
             Screen.HOME -> {
                 updateClockAndGreeting()
                 updateShieldUi()
+                if (!navRail.hasFocus() && !screenHome.hasFocus()) {
+                    homeSearch.requestFocus()
+                }
             }
             Screen.BROWSE -> {
                 web.requestFocus()
                 updateNavButtons()
             }
-            Screen.TABS -> tabsAdapter.notifyDataSetChanged()
-            Screen.DOWNLOADS -> onDownloadsChanged()
-            Screen.HISTORY -> refreshHistoryFilter(histSearch.text.toString())
-            Screen.SHIELD -> updateShieldUi()
-            Screen.SETTINGS -> refreshSettingsUi()
+            Screen.TABS -> {
+                refreshTabsUi()
+                if (!navRail.hasFocus() && !screenTabs.hasFocus()) {
+                    findViewById<View>(R.id.newTabBtn).requestFocus()
+                }
+            }
+            Screen.DOWNLOADS -> {
+                onDownloadsChanged()
+                if (!navRail.hasFocus() && !screenDownloads.hasFocus()) {
+                    dlUrlInput.requestFocus()
+                }
+            }
+            Screen.HISTORY -> {
+                refreshHistoryFilter(histSearch.text.toString())
+                if (!navRail.hasFocus() && !screenHistory.hasFocus()) {
+                    histSearch.requestFocus()
+                }
+            }
+            Screen.SHIELD -> {
+                updateShieldUi()
+                if (!navRail.hasFocus() && !screenShield.hasFocus()) {
+                    swAds.requestFocus()
+                }
+            }
+            Screen.SETTINGS -> {
+                refreshSettingsUi()
+                if (!navRail.hasFocus() && !screenSettings.hasFocus()) {
+                    pickThemeBtn.requestFocus()
+                }
+            }
         }
+    }
+
+    private fun regularTabEntries(): List<Pair<Int, TabItem>> =
+        tabs.mapIndexedNotNull { idx, t -> if (!t.incognito) idx to t else null }
+
+    private fun privateTabEntries(): List<Pair<Int, TabItem>> =
+        tabs.mapIndexedNotNull { idx, t -> if (t.incognito) idx to t else null }
+
+    private fun refreshTabsUi() {
+        val regCount = tabs.count { !it.incognito }
+        val privCount = tabs.count { it.incognito }
+        tabsRegularHeader.text = "Tabs ($regCount)"
+        tabsPrivateHeader.text = "Private Tabs ($privCount)"
+        regularTabsEmptyText.visibility = if (regCount == 0) View.VISIBLE else View.GONE
+        privateTabsEmptyText.visibility = if (privCount == 0) View.VISIBLE else View.GONE
+        closeAllPrivateBtn.visibility = if (privCount > 0) View.VISIBLE else View.GONE
+        tabsAdapter.notifyDataSetChanged()
+        privateTabsAdapter.notifyDataSetChanged()
     }
 
     private fun setupLists() {
@@ -587,39 +747,57 @@ class MainActivity : AppCompatActivity() {
         )
         bmRecycler.adapter = bookmarksAdapter
 
-        val tabsRecycler = findViewById<RecyclerView>(R.id.tabsRecycler)
-        tabsRecycler.layoutManager = GridLayoutManager(this, 3)
-        tabsAdapter = TabsAdapter(
-            items = tabs,
-            activeIndexProvider = { activeTab },
-            favicons = favicons,
-            onOpen = { idx ->
+        val openTabHandler: (Int) -> Unit = { idx ->
+            if (idx in tabs.indices) {
                 if (currentScreen == Screen.BROWSE) captureActiveTabPreview()
                 activeTab = idx
                 updateBadges()
                 applyPrivacyModeForActiveTab()
                 val t = tabs[idx]
                 if (t.url.isBlank()) switchScreen(Screen.HOME) else loadUrlOrSearch(t.url)
-            },
-            onClose = { idx ->
-                if (tabs.size > 1) {
-                    val closed = tabs.removeAt(idx)
-                    try {
-                        closed.preview?.takeIf { !it.isRecycled }?.recycle()
-                    } catch (_: Exception) {
-                    }
-                    closed.preview = null
-                    val wasPrivate = closed.incognito
-                    activeTab = activeTab.coerceAtMost(tabs.lastIndex)
-                    saveTabs()
-                    updateBadges()
-                    if (wasPrivate) web.clearCache(false)
-                    applyPrivacyModeForActiveTab()
-                    tabsAdapter.notifyDataSetChanged()
-                }
             }
+        }
+        val closeTabHandler: (Int) -> Unit = { idx ->
+            if (tabs.size > 1 && idx in tabs.indices) {
+                val closed = tabs.removeAt(idx)
+                try {
+                    closed.preview?.takeIf { !it.isRecycled }?.recycle()
+                } catch (_: Exception) {
+                }
+                closed.preview = null
+                val wasPrivate = closed.incognito
+                activeTab = activeTab.coerceAtMost(tabs.lastIndex)
+                saveTabs()
+                updateBadges()
+                if (wasPrivate) web.clearCache(false)
+                applyPrivacyModeForActiveTab()
+                refreshTabsUi()
+            }
+        }
+
+        val tabsRecycler = findViewById<RecyclerView>(R.id.tabsRecycler)
+        tabsRecycler.layoutManager = GridLayoutManager(this, 3)
+        tabsAdapter = TabsAdapter(
+            entriesProvider = { regularTabEntries() },
+            activeIndexProvider = { activeTab },
+            totalTabCountProvider = { tabs.size },
+            favicons = favicons,
+            onOpen = openTabHandler,
+            onClose = closeTabHandler
         )
         tabsRecycler.adapter = tabsAdapter
+
+        val privateTabsRecycler = findViewById<RecyclerView>(R.id.privateTabsRecycler)
+        privateTabsRecycler.layoutManager = GridLayoutManager(this, 3)
+        privateTabsAdapter = TabsAdapter(
+            entriesProvider = { privateTabEntries() },
+            activeIndexProvider = { activeTab },
+            totalTabCountProvider = { tabs.size },
+            favicons = favicons,
+            onOpen = openTabHandler,
+            onClose = closeTabHandler
+        )
+        privateTabsRecycler.adapter = privateTabsAdapter
 
         val dlRecycler = findViewById<RecyclerView>(R.id.downloadsRecycler)
         dlRecycler.layoutManager = LinearLayoutManager(this)
@@ -816,7 +994,11 @@ class MainActivity : AppCompatActivity() {
 
         web.webChromeClient = object : WebChromeClient() {
             override fun onCreateWindow(v: WebView, dialog: Boolean, gesture: Boolean, msg: Message): Boolean {
-                val tmp = WebView(this@MainActivity)
+                val tmp = WebView(this@MainActivity).apply {
+                    settings.javaScriptEnabled = false
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                }
                 tmp.webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(t: WebView, r: WebResourceRequest): Boolean {
                         val u = r.url
@@ -856,24 +1038,128 @@ class MainActivity : AppCompatActivity() {
                 request.deny()
             }
 
+            override fun onJsAlert(view: WebView?, url: String?, message: String?, result: JsResult): Boolean {
+                if (isFinishing) { result.cancel(); return true }
+                dialogBuilder()
+                    .setTitle(Uri.parse(url ?: "").host ?: "Prism Browser")
+                    .setMessage(message ?: "")
+                    .setPositiveButton("OK") { _, _ -> result.confirm() }
+                    .setOnCancelListener { result.cancel() }
+                    .show()
+                return true
+            }
+
+            override fun onJsConfirm(view: WebView?, url: String?, message: String?, result: JsResult): Boolean {
+                if (isFinishing) { result.cancel(); return true }
+                dialogBuilder()
+                    .setTitle(Uri.parse(url ?: "").host ?: "Prism Browser")
+                    .setMessage(message ?: "")
+                    .setPositiveButton("OK") { _, _ -> result.confirm() }
+                    .setNegativeButton("Cancel") { _, _ -> result.cancel() }
+                    .setOnCancelListener { result.cancel() }
+                    .show()
+                return true
+            }
+
+            override fun onJsPrompt(view: WebView?, url: String?, message: String?, defaultValue: String?, result: JsPromptResult): Boolean {
+                if (isFinishing) { result.cancel(); return true }
+                val input = EditText(this@MainActivity).apply { setText(defaultValue ?: "") }
+                dialogBuilder()
+                    .setTitle(Uri.parse(url ?: "").host ?: "Prism Browser")
+                    .setMessage(message ?: "")
+                    .setView(input)
+                    .setPositiveButton("OK") { _, _ -> result.confirm(input.text.toString()) }
+                    .setNegativeButton("Cancel") { _, _ -> result.cancel() }
+                    .setOnCancelListener { result.cancel() }
+                    .show()
+                return true
+            }
+
+            @Suppress("DEPRECATION")
             override fun onShowCustomView(v: View, cb: CustomViewCallback) {
+                if (customView != null) {
+                    cb.onCustomViewHidden()
+                    return
+                }
+                stopCursorMove()
+                hideKeyboard()
                 customView = v
                 customCb = cb
                 cursor.visibility = View.GONE
+
+                // Lock background layout focus so TV remote D-Pad never hits hidden sidebar/topbar
+                val root = findViewById<ViewGroup>(R.id.root)
+                rootViewDescendantFocus = root.descendantFocusability
+                root.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+
                 val decor = window.decorView as ViewGroup
-                decor.addView(v, ViewGroup.LayoutParams(-1, -1))
+                savedSystemUiFlags = decor.systemUiVisibility
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                decor.systemUiVisibility = (
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        or View.SYSTEM_UI_FLAG_FULLSCREEN
+                        or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                )
+
+                val container = FrameLayout(this@MainActivity).apply {
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                }
+                container.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+                val fsCursor = View(this@MainActivity).apply {
+                    setBackgroundResource(R.drawable.cursor)
+                    elevation = 32f
+                    isClickable = false
+                    isFocusable = false
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    visibility = View.GONE
+                }
+                container.addView(fsCursor, FrameLayout.LayoutParams(dp(24), dp(24)))
+
+                customContainer = container
+                customCursor = fsCursor
+                decor.addView(container, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                container.requestFocus()
+                container.post {
+                    cx = (container.width / 2f).coerceAtLeast(10f)
+                    cy = (container.height / 2f).coerceAtLeast(10f)
+                    fsCursor.translationX = cx
+                    fsCursor.translationY = cy
+                }
             }
 
+            @Suppress("DEPRECATION")
             override fun onHideCustomView() {
-                customView?.let { (window.decorView as? ViewGroup)?.removeView(it) }
+                if (customView == null && customContainer == null) return
+                stopCursorMove()
+                mainHandler.removeCallbacks(hideFullscreenCursorRunnable)
+                val decor = window.decorView as? ViewGroup
+                customContainer?.let { decor?.removeView(it) }
+                customContainer = null
+                customCursor = null
                 customView = null
                 customCb?.onCustomViewHidden()
                 customCb = null
-                web.requestFocus()
+
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                decor?.systemUiVisibility = savedSystemUiFlags
+
+                val root = findViewById<ViewGroup>(R.id.root)
+                root.descendantFocusability = rootViewDescendantFocus
+                if (currentScreen == Screen.BROWSE) {
+                    web.requestFocus()
+                    cursor.visibility = View.VISIBLE
+                }
             }
         }
 
         web.onFocusChangeListener = View.OnFocusChangeListener { _, f ->
+            if (!f) stopCursorMove()
             cursor.visibility = if (f && currentScreen == Screen.BROWSE && customView == null) View.VISIBLE else View.GONE
         }
     }
@@ -977,7 +1263,7 @@ class MainActivity : AppCompatActivity() {
         menu.menu.add(0, 9, 10, "Copy page URL")
         menu.menu.add(0, 10, 11, if (navRail.visibility == View.VISIBLE) "Hide sidebar" else "Show sidebar")
         menu.menu.add(0, 11, 12, "Settings")
-        menu.menu.add(0, 13, 13, "Exit Prism TV")
+        menu.menu.add(0, 13, 13, "Exit Prism Browser")
 
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
@@ -1051,6 +1337,24 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.newTabBtn).setOnClickListener { createNewTab(false) }
         findViewById<Button>(R.id.newIncognitoBtn).setOnClickListener { createNewTab(true) }
+        closeAllPrivateBtn.setOnClickListener {
+            val privTabs = tabs.filter { it.incognito }
+            if (privTabs.isEmpty()) return@setOnClickListener
+            privTabs.forEach { t ->
+                try { t.preview?.takeIf { !it.isRecycled }?.recycle() } catch (_: Exception) {}
+                t.preview = null
+            }
+            tabs.removeAll { it.incognito }
+            if (tabs.isEmpty()) tabs.add(TabItem("Home", ""))
+            activeTab = activeTab.coerceAtMost(tabs.lastIndex)
+            web.clearCache(false)
+            saveTabs()
+            updateBadges()
+            applyPrivacyModeForActiveTab()
+            refreshTabsUi()
+            toast("Closed all private tabs")
+            findViewById<View>(R.id.newTabBtn).requestFocus()
+        }
         homeUpdateBanner.setOnClickListener {
             latestReleaseUrl?.let { loadUrlOrSearch(it) }
         }
@@ -1135,6 +1439,7 @@ class MainActivity : AppCompatActivity() {
         swAds.isChecked = adsOn()
         swCos.isChecked = prefs.getBoolean("cos", true)
         swGuard.isChecked = prefs.getBoolean("guard", true)
+        swStrictRedirect.isChecked = prefs.getBoolean("strictRedirect", false)
         swDarkWeb.isChecked = darkWebOn()
         swDesktop.isChecked = desktopMode()
         swAutoHide.isChecked = autoHideRail()
@@ -1159,6 +1464,7 @@ class MainActivity : AppCompatActivity() {
         }
         swCos.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("cos", on).apply() }
         swGuard.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("guard", on).apply() }
+        swStrictRedirect.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("strictRedirect", on).apply() }
         swDarkWeb.setOnCheckedChangeListener { _, on ->
             prefs.edit().putBoolean("darkWeb", on).apply()
             if (!web.url.isNullOrEmpty()) web.reload()
@@ -1409,7 +1715,7 @@ class MainActivity : AppCompatActivity() {
         try {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
-                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to search Prism TV")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to search Prism Browser")
             }
             voiceLauncher.launch(intent)
         } catch (_: Exception) {
@@ -1427,7 +1733,7 @@ class MainActivity : AppCompatActivity() {
         val host = Uri.parse(url).host ?: "website"
         dialogBuilder()
             .setTitle("Download file?")
-            .setMessage("Download from $host into Prism TV Downloads?")
+            .setMessage("Download from $host into Prism Browser Downloads?")
             .setPositiveButton("Download") { _, _ ->
                 downloader.enqueue(url, ua, cd, mime)
                 toast("Download started — view in Downloads tab")
@@ -1503,6 +1809,7 @@ class MainActivity : AppCompatActivity() {
             else -> searchPreset().queryPrefix + URLEncoder.encode(q, "UTF-8")
         }
         userNavUntil = SystemClock.uptimeMillis() + 8000
+        hideKeyboard()
         urlBar.setText(u)
         homeSearch.setText("")
         findBar.visibility = View.GONE
@@ -1515,11 +1822,25 @@ class MainActivity : AppCompatActivity() {
         switchScreen(Screen.BROWSE)
         web.loadUrl(u)
         web.post {
-            cx = (web.width / 2f).coerceAtLeast(10f)
-            cy = (web.height / 2f).coerceAtLeast(10f)
+            if (cx <= 10f && cy <= 10f) {
+                cx = (web.width / 2f).coerceAtLeast(10f)
+                cy = (web.height / 2f).coerceAtLeast(10f)
+            } else {
+                cx = cx.coerceIn(0f, (web.width - dp(4)).toFloat().coerceAtLeast(0f))
+                cy = cy.coerceIn(0f, (web.height - dp(4)).toFloat().coerceAtLeast(0f))
+            }
             moveCursor()
         }
         updateNavButtons()
+    }
+
+    private fun hideKeyboard() {
+        try {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            val token = currentFocus?.windowToken ?: web.windowToken
+            if (token != null) imm?.hideSoftInputFromWindow(token, 0)
+        } catch (_: Exception) {
+        }
     }
 
     private fun updateBadges() {
@@ -1669,7 +1990,7 @@ class MainActivity : AppCompatActivity() {
                     if (tag.isNotEmpty() && tag != APP_VERSION) {
                         latestReleaseUrl = htmlUrl
                         runOnUiThread {
-                            homeUpdateBanner.text = "Update available: Prism TV v$tag — press OK to open release page"
+                            homeUpdateBanner.text = "Update available: Prism Browser v$tag — press OK to open release page"
                             homeUpdateBanner.visibility = View.VISIBLE
                             if (!silent) toast("New version v$tag available!")
                         }
@@ -1864,7 +2185,8 @@ class MainActivity : AppCompatActivity() {
             inUserNavWindow = now < userNavUntil,
             allowedSites = allowedSites,
             searchEngines = SEARCH_ENGINES,
-            isBlockedHost = { host -> engine.isBlockedHost(host) }
+            isBlockedHost = { host -> engine.isBlockedHost(host) },
+            strictRedirectPrompt = prefs.getBoolean("strictRedirect", false)
         )
         return when (decision) {
             is RedirectGuard.Decision.Allow -> {
@@ -1903,6 +2225,10 @@ class MainActivity : AppCompatActivity() {
             .setTitle("Open another site?")
             .setMessage("This click tried to open ${u.host}. Allow navigating there?")
             .setPositiveButton("Allow") { _, _ ->
+                userNavUntil = SystemClock.uptimeMillis() + 6000
+                web.loadUrl(u.toString())
+            }
+            .setNeutralButton("Always allow") { _, _ ->
                 if (targetReg.isNotEmpty()) allowedSites.add(targetReg)
                 userNavUntil = SystemClock.uptimeMillis() + 6000
                 web.loadUrl(u.toString())
@@ -1969,12 +2295,12 @@ class MainActivity : AppCompatActivity() {
         val activeDl = try { downloader.activeCount() } catch (_: Exception) { 0 }
         val msg = if (activeDl > 0) {
             "There ${if (activeDl == 1) "is 1 active download" else "are $activeDl active downloads"}.\n\n" +
-                "Exiting will stop all downloads, cancel background tasks, and close Prism TV."
+                "Exiting will stop all downloads, cancel background tasks, and close Prism Browser."
         } else {
-            "Stop all background tasks and close Prism TV?"
+            "Stop all background tasks and close Prism Browser?"
         }
         dialogBuilder()
-            .setTitle("Exit Prism TV?")
+            .setTitle("Exit Prism Browser?")
             .setMessage(msg)
             .setPositiveButton("Exit") { _, _ -> exitAppCompletely() }
             .setNegativeButton("Cancel", null)
@@ -2020,19 +2346,81 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    private fun moveCursor() {
-        cursor.translationX = cx
-        cursor.translationY = cy
+    private fun stopCursorMove() {
+        cursorHeldDir = 0
+        cursorAnimRunning = false
+        web.removeCallbacks(cursorFrameRunnable)
+        customContainer?.removeCallbacks(cursorFrameRunnable)
+    }
+
+    private fun revealFullscreenCursor() {
+        val fs = customCursor ?: return
+        fs.animate().cancel()
+        fs.alpha = 1f
+        fs.visibility = View.VISIBLE
+        mainHandler.removeCallbacks(hideFullscreenCursorRunnable)
+        mainHandler.postDelayed(hideFullscreenCursorRunnable, 3000L)
+    }
+
+    private fun dispatchHover(target: View) {
+        val now = SystemClock.uptimeMillis()
+        if (now - cursorLastHoverMs < 48L) return
+        cursorLastHoverMs = now
+        try {
+            val ev = MotionEvent.obtain(now, now, MotionEvent.ACTION_HOVER_MOVE, cx, cy, 0)
+            ev.source = android.view.InputDevice.SOURCE_MOUSE
+            target.dispatchGenericMotionEvent(ev)
+            ev.recycle()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun moveCursor(showHover: Boolean = false) {
+        val inFs = customContainer != null && customView != null
+        val activeCursor = if (inFs) customCursor else cursor
+        val target: View? = if (inFs) customView else web
+        // Compensate slightly for vector arrow tip at (2, 2) in 24x24 viewport
+        val tipOffset = dp(2).toFloat()
+        activeCursor?.translationX = cx - tipOffset
+        activeCursor?.translationY = cy - tipOffset
+        if (showHover && target != null) {
+            dispatchHover(target)
+        }
+    }
+
+    private fun pulseCursorClick() {
+        val activeCursor = if (customContainer != null && customView != null) customCursor else cursor
+        activeCursor?.animate()?.scaleX(0.75f)?.scaleY(0.75f)?.setDuration(70)?.withEndAction {
+            activeCursor.animate().scaleX(1f).scaleY(1f).setDuration(90).start()
+        }?.start()
     }
 
     private fun tap() {
-        recordNativeTap(web)
+        val inFs = customContainer != null && customView != null
+        val target: View = if (inFs) (customView ?: return) else web
+        if (!inFs) recordNativeTap(web)
+        else revealFullscreenCursor()
+        pulseCursorClick()
         val t = SystemClock.uptimeMillis()
         for ((a, tm) in listOf(MotionEvent.ACTION_DOWN to t, MotionEvent.ACTION_UP to t + 50)) {
-            val e = MotionEvent.obtain(t, tm, a, cx, cy, 0)
-            web.dispatchTouchEvent(e)
-            e.recycle()
+            val ev = MotionEvent.obtain(t, tm, a, cx, cy, 0)
+            target.dispatchTouchEvent(ev)
+            ev.recycle()
         }
+    }
+
+    private fun toggleFullscreenVideoPlayback() {
+        web.evaluateJavascript(
+            "(function(){var v=document.querySelector('video');if(v){if(v.paused)v.play();else v.pause();}})();",
+            null
+        )
+    }
+
+    private fun seekFullscreenVideo(deltaSec: Int) {
+        web.evaluateJavascript(
+            "(function(){var v=document.querySelector('video');if(v){v.currentTime=Math.max(0,(v.currentTime||0)+($deltaSec));}})();",
+            null
+        )
     }
 
     private fun goBackInWeb() {
@@ -2040,55 +2428,117 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        // NEVER hijack TV volume or mute buttons — always pass straight to the system
+        when (e.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP,
+            KeyEvent.KEYCODE_VOLUME_DOWN,
+            KeyEvent.KEYCODE_VOLUME_MUTE -> return super.dispatchKeyEvent(e)
+        }
+
+        // Media hardware keys work directly on HTML5 video
+        if (e.action == KeyEvent.ACTION_DOWN && currentScreen == Screen.BROWSE) {
+            when (e.keyCode) {
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                KeyEvent.KEYCODE_MEDIA_PLAY,
+                KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                    toggleFullscreenVideoPlayback()
+                    return true
+                }
+                KeyEvent.KEYCODE_MEDIA_REWIND -> {
+                    seekFullscreenVideo(-10)
+                    return true
+                }
+                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                    seekFullscreenVideo(10)
+                    return true
+                }
+            }
+        }
+
+        // Fullscreen video mode: Menu/Back exit, D-Pad smoothly drives overlay cursor for video controls
+        if (customView != null && customContainer != null) {
+            if (e.keyCode == KeyEvent.KEYCODE_MENU && e.action == KeyEvent.ACTION_DOWN) {
+                web.webChromeClient?.onHideCustomView()
+                return true
+            }
+            val isDir = e.keyCode in listOf(
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN
+            )
+            val isClick = e.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || e.keyCode == KeyEvent.KEYCODE_ENTER
+            if (isDir) {
+                if (e.action == KeyEvent.ACTION_DOWN) {
+                    revealFullscreenCursor()
+                    if (cursorHeldDir != e.keyCode || !cursorAnimRunning) {
+                        cursorHeldDir = e.keyCode
+                        cursorHoldStartMs = SystemClock.uptimeMillis()
+                        if (!cursorAnimRunning) {
+                            cursorAnimRunning = true
+                            customContainer?.postOnAnimation(cursorFrameRunnable)
+                        }
+                    }
+                } else if (e.action == KeyEvent.ACTION_UP && cursorHeldDir == e.keyCode) {
+                    stopCursorMove()
+                }
+                return true
+            }
+            if (isClick) {
+                if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) {
+                    if (customCursor?.visibility == View.VISIBLE) {
+                        tap()
+                    } else {
+                        revealFullscreenCursor()
+                        toggleFullscreenVideoPlayback()
+                    }
+                }
+                return true
+            }
+            return super.dispatchKeyEvent(e)
+        }
+
         if (e.keyCode == KeyEvent.KEYCODE_MENU && e.action == KeyEvent.ACTION_DOWN) {
+            stopCursorMove()
             toggleRail()
             return true
         }
-        if (customView != null || currentScreen != Screen.BROWSE || !web.hasFocus()) {
+        if (currentScreen != Screen.BROWSE || !web.hasFocus()) {
+            stopCursorMove()
             return super.dispatchKeyEvent(e)
         }
-        val nav = e.keyCode in listOf(
+        val isDir = e.keyCode in listOf(
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN
         )
-        if (!nav) return super.dispatchKeyEvent(e)
-        if (e.action != KeyEvent.ACTION_DOWN) return true
+        val isClick = e.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || e.keyCode == KeyEvent.KEYCODE_ENTER
+        if (!isDir && !isClick) return super.dispatchKeyEvent(e)
 
-        val (baseStep, fastStep) = cursorSpeedPair().second
-        val step = if (e.repeatCount > 4) fastStep else baseStep
-        val maxW = (web.width - dp(6)).toFloat().coerceAtLeast(0f)
-        val maxH = (web.height - dp(6)).toFloat().coerceAtLeast(0f)
-        when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> {
-                if (cx <= 0f) {
-                    navRail.visibility = View.VISIBLE
-                    railBrowse.requestFocus()
-                    return true
+        if (isDir) {
+            if (e.action == KeyEvent.ACTION_DOWN) {
+                if (cursorHeldDir != e.keyCode || !cursorAnimRunning) {
+                    cursorHeldDir = e.keyCode
+                    cursorHoldStartMs = SystemClock.uptimeMillis()
+                    if (!cursorAnimRunning) {
+                        cursorAnimRunning = true
+                        web.postOnAnimation(cursorFrameRunnable)
+                    }
                 }
-                cx = (cx - step).coerceAtLeast(0f)
+            } else if (e.action == KeyEvent.ACTION_UP && cursorHeldDir == e.keyCode) {
+                stopCursorMove()
             }
-            KeyEvent.KEYCODE_DPAD_RIGHT -> cx = (cx + step).coerceAtMost(maxW)
-            KeyEvent.KEYCODE_DPAD_UP -> {
-                if (cy <= 0f) {
-                    if (web.canScrollVertically(-1)) web.scrollBy(0, (-step * 6).toInt())
-                    else { urlBar.requestFocus(); return true }
-                } else cy = (cy - step).coerceAtLeast(0f)
-            }
-            KeyEvent.KEYCODE_DPAD_DOWN -> {
-                if (cy >= maxH) web.scrollBy(0, (step * 6).toInt()) else cy = (cy + step).coerceAtMost(maxH)
-            }
-            else -> {
-                if (e.repeatCount == 0) tap()
-                return true
-            }
+            return true
         }
-        moveCursor()
+
+        // Click / OK
+        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) {
+            stopCursorMove()
+            tap()
+        }
         return true
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        stopCursorMove()
         when {
             customView != null -> web.webChromeClient?.onHideCustomView()
             findBar.visibility == View.VISIBLE -> {
@@ -2097,6 +2547,7 @@ class MainActivity : AppCompatActivity() {
                 web.requestFocus()
             }
             zoomBar.visibility == View.VISIBLE -> closeZoomBar()
+            urlBar.hasFocus() -> web.requestFocus()
             currentScreen == Screen.BROWSE && web.canGoBack() -> web.goBack()
             currentScreen != Screen.HOME -> switchScreen(Screen.HOME)
             else -> confirmExit()

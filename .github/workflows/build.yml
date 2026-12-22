@@ -1,4 +1,4 @@
-name: Build & Release APK
+name: Build & Auto-Release APK
 
 on:
   push:
@@ -17,6 +17,17 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read app version from Gradle
+        id: version
+        run: |
+          VER=$(grep -E 'versionName\s*=\s*"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          TAG="v${VER}"
+          echo "name=${VER}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Detected Prism Browser version: ${VER} (tag: ${TAG})"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -45,41 +56,45 @@ jobs:
       - name: Build release APK
         run: gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Prepare release asset & report size
+      - name: Prepare release assets & report size
         run: |
           APK_SRC="app/build/outputs/apk/release/app-release.apk"
-          TAG="${GITHUB_REF_NAME}"
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            cp "$APK_SRC" "PrismTV-${TAG}.apk"
-          else
-            cp "$APK_SRC" "PrismTV-latest.apk"
-          fi
-          ls -lh PrismTV-*.apk
-          echo "### Built APK Size" >> "$GITHUB_STEP_SUMMARY"
-          ls -lh PrismTV-*.apk >> "$GITHUB_STEP_SUMMARY"
+          TAG="${{ steps.version.outputs.tag }}"
+          cp "$APK_SRC" "PrismBrowser-${TAG}.apk"
+          cp "$APK_SRC" "PrismBrowser-latest.apk"
+          ls -lh PrismBrowser-*.apk
+          echo "### Built APK Size (${TAG})" >> "$GITHUB_STEP_SUMMARY"
+          ls -lh PrismBrowser-*.apk >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: prism-tv-apk
-          path: PrismTV-*.apk
+          name: prism-browser-apk
+          path: PrismBrowser-*.apk
           if-no-files-found: error
 
-      - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Create or update GitHub Release (auto-release)
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: softprops/action-gh-release@v2
         with:
-          name: "Prism TV ${{ github.ref_name }}"
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: "Prism Browser ${{ steps.version.outputs.tag }}"
           generate_release_notes: true
-          files: PrismTV-*.apk
+          make_latest: "true"
+          files: |
+            PrismBrowser-${{ steps.version.outputs.tag }}.apk
+            PrismBrowser-latest.apk
           body: |
-            ### Prism TV ${{ github.ref_name }} — Shield Popup, Live Tab Previews, Exit Shutdown & Updated Shield
+            ### Prism Browser ${{ steps.version.outputs.tag }}
 
             > **Android 4.x or ultra-low-RAM TV?**
             > Use [**Prism TV v3.0.0 (`77 KB`)**](https://github.com/imursatyam/LumenTV/releases/tag/v3.0.0) instead.
 
-            #### What's New in Final Release ${{ github.ref_name }}
-            - **Shield Popup (Toolbar Pill + 3-Dot Menu `⋮`):** Tap the Shield icon pill or choose **Shield** in the 3-dot menu for instant global toggle, per-site pause/resume, **Update Shield filters**, live rule count & last-updated date, and quick jump to the full Shield panel.
-            - **Exit Confirmation & Full Background Shutdown:** Added **Exit Prism TV** to the 3-dot menu and Back-from-Home prompt. Confirming cleanly cancels active downloads, stops background executors, cancels shared OkHttp calls & evicts connections, clears private tab cache, recycles tab preview bitmaps, destroys the `WebView`, and removes the task.
-            - **Live Tab Previews:** Each tab card in the Tabs view displays a real lightweight `320×180` thumbnail preview (recycled on close/exit, never persisted to disk).
-            - **Updated Shield Filter Lists:** Added **HaGeZi Pop-up Ads** and **HaGeZi Light** lists alongside uBlock Origin, EasyList, EasyPrivacy, and Peter Lowe's list, expanded the built-in ad/redirect/tracker domain list, and added last-updated timestamps with live progress toast feedback.
+            #### Highlights
+            - **Renamed to Prism Browser** (same package ID `tv.lumen.browser` for seamless upgrades).
+            - **Smooth 60fps cursor** with density-scaled acceleration, hover events (`ACTION_HOVER_MOVE`), click pulse, and smoother edge scrolling.
+            - **Fullscreen video & TV remote fixes:** Volume Up/Down/Mute always pass straight to the system, media keys control HTML5 video directly, immersive mode + keep-screen-on, background focus lock, and auto-hiding fullscreen cursor overlay.
+            - **Separate Tabs & Private Tabs sections** with independent headers, counts, empty states, and **Close all private**.
+            - **Smart Chromium-style redirects:** No more repeated "Allow / Block" popups on normal user clicks; ads/popunders and unrequested auto-redirects remain blocked (optional strict mode switch in Shield with **Always allow**).
+            - **Focus, keyboard & dialog polish:** Reliable screen-switch focus, no bookmark clipping, auto-hide keyboard on Go, themed JS dialogs, and hardened popup WebView.

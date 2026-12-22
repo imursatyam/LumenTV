@@ -57,8 +57,9 @@ class BookmarksAdapter(
 }
 
 class TabsAdapter(
-    private val items: List<TabItem>,
+    private val entriesProvider: () -> List<Pair<Int, TabItem>>,
     private val activeIndexProvider: () -> Int,
+    private val totalTabCountProvider: () -> Int,
     private val favicons: FaviconCache,
     private val onOpen: (Int) -> Unit,
     private val onClose: (Int) -> Unit
@@ -81,8 +82,10 @@ class TabsAdapter(
     }
 
     override fun onBindViewHolder(h: VH, pos: Int) {
-        val item = items[pos]
-        val isActive = pos == activeIndexProvider()
+        val list = entriesProvider()
+        if (pos !in list.indices) return
+        val (realIndex, item) = list[pos]
+        val isActive = realIndex == activeIndexProvider()
         val ctx = h.itemView.context
         h.title.text = item.title.ifBlank { if (item.incognito) "Private Tab" else "Home" }
         h.url.text = if (item.url.isBlank()) "New Tab" else (Uri.parse(item.url).host?.removePrefix("www.") ?: item.url)
@@ -120,15 +123,17 @@ class TabsAdapter(
         if (item.incognito) h.icon.setImageResource(R.drawable.ic_incognito)
         else favicons.load(item.url, h.icon)
         h.openArea.setOnClickListener {
-            onOpen(h.bindingAdapterPosition.takeIf { it >= 0 } ?: pos)
+            onOpen(realIndex)
         }
-        h.closeBtn.visibility = if (items.size > 1) View.VISIBLE else View.INVISIBLE
+        val canClose = totalTabCountProvider() > 1
+        h.closeBtn.visibility = if (canClose) View.VISIBLE else View.INVISIBLE
+        h.closeBtn.isFocusable = canClose
         h.closeBtn.setOnClickListener {
-            onClose(h.bindingAdapterPosition.takeIf { it >= 0 } ?: pos)
+            onClose(realIndex)
         }
     }
 
-    override fun getItemCount(): Int = items.size
+    override fun getItemCount(): Int = entriesProvider().size
 }
 
 class DownloadsAdapter(

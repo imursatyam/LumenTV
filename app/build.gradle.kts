@@ -11,8 +11,8 @@ android {
         applicationId = "tv.lumen.browser"
         minSdk = 21
         targetSdk = 34
-        versionCode = 10
-        versionName = "6.1.0"
+        versionCode = 11
+        versionName = "7.0.0"
     }
 
     buildTypes {

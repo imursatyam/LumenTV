@@ -35,10 +35,10 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
-                android:letterSpacing="0.04"
-                android:text="Prism TV"
+                android:letterSpacing="0.03"
+                android:text="Prism Browser"
                 android:textColor="?attr/ptInk"
-                android:textSize="15sp"
+                android:textSize="14sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -320,10 +320,13 @@
 
                 <View
                     android:id="@+id/cursor"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
                     android:background="@drawable/cursor"
-                    android:elevation="12dp"
+                    android:clickable="false"
+                    android:elevation="16dp"
+                    android:focusable="false"
+                    android:importantForAccessibility="no"
                     android:visibility="gone" />
             </FrameLayout>
         </LinearLayout>
@@ -454,7 +457,10 @@
                     android:id="@+id/bookmarksRecycler"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:nestedScrollingEnabled="false" />
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:nestedScrollingEnabled="false"
+                    android:padding="4dp" />
 
                 <TextView
                     android:id="@+id/homeUpdateBanner"
@@ -471,51 +477,132 @@
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
 
-        <!-- TABS -->
-        <LinearLayout
+        <!-- TABS (Separate Regular & Private Sections) -->
+        <androidx.core.widget.NestedScrollView
             android:id="@+id/screenTabs"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:orientation="vertical"
+            android:clipToPadding="false"
             android:padding="32dp"
             android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:orientation="vertical">
+
+                <!-- Regular / Open Tabs Section -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/tabsRegularHeader"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Tabs (1)"
+                        android:textColor="?attr/ptInk"
+                        android:textSize="22sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/newTabBtn"
+                        style="@style/PrimaryPill"
+                        android:layout_width="wrap_content"
+                        android:text="+ New tab" />
+                </LinearLayout>
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:id="@+id/regularTabsEmptyText"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Tabs"
-                    android:textColor="?attr/ptInk"
-                    android:textSize="24sp"
-                    android:textStyle="bold" />
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/card_bg"
+                    android:padding="16dp"
+                    android:text="No regular tabs open."
+                    android:textColor="?attr/ptMute"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
 
-                <Button
-                    android:id="@+id/newIncognitoBtn"
-                    style="@style/ActionPill"
-                    android:layout_width="wrap_content"
-                    android:layout_marginEnd="8dp"
-                    android:text="Private tab" />
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/tabsRecycler"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:nestedScrollingEnabled="false" />
 
-                <Button
-                    android:id="@+id/newTabBtn"
-                    style="@style/PrimaryPill"
-                    android:layout_width="wrap_content"
-                    android:text="New tab" />
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="24dp"
+                    android:layout_marginBottom="20dp"
+                    android:background="?attr/ptHairline" />
+
+                <!-- Private / Incognito Tabs Section -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_marginEnd="8dp"
+                        android:src="@drawable/ic_incognito"
+                        android:tint="@color/incognito" />
+
+                    <TextView
+                        android:id="@+id/tabsPrivateHeader"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Private Tabs (0)"
+                        android:textColor="@color/incognito"
+                        android:textSize="20sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/closeAllPrivateBtn"
+                        style="@style/ActionPill"
+                        android:layout_width="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:text="Close all private"
+                        android:visibility="gone" />
+
+                    <Button
+                        android:id="@+id/newIncognitoBtn"
+                        style="@style/ActionPill"
+                        android:layout_width="wrap_content"
+                        android:text="+ Private tab" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/privateTabsEmptyText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/card_bg"
+                    android:padding="16dp"
+                    android:text="No private tabs open. History, cookies, and cache are paused in private tabs."
+                    android:textColor="?attr/ptMute"
+                    android:textSize="13sp" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/privateTabsRecycler"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:nestedScrollingEnabled="false" />
             </LinearLayout>
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/tabsRecycler"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_marginTop="16dp"
-                android:layout_weight="1" />
-        </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
 
         <!-- DOWNLOADS -->
         <LinearLayout
@@ -701,6 +788,7 @@
                 <Switch android:id="@+id/swSite" style="@style/SettingSwitch" android:text="Pause on current site" android:visibility="gone" />
                 <Switch android:id="@+id/swCos" style="@style/SettingSwitch" android:text="Hide empty ad spaces" />
                 <Switch android:id="@+id/swGuard" style="@style/SettingSwitch" android:text="Block popunders and overlay redirects" />
+                <Switch android:id="@+id/swStrictRedirect" style="@style/SettingSwitch" android:text="Ask before opening other sites (strict mode)" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -804,7 +892,7 @@
                     android:background="@drawable/card_bg"
                     android:lineSpacingExtra="3dp"
                     android:padding="14dp"
-                    android:text="Prism TV v6.1.0  ·  Android 5.0–17\nIncludes Light (White), Paper, Carbon, OLED, Slate, Espresso &amp; Pine themes.\nFor Android 4.x or ultra-low-RAM TVs, v3.0.0 (77 KB) remains on GitHub Releases."
+                    android:text="Prism Browser v7.0.0  ·  Android 5.0–17\nIncludes Light (White), Paper, Carbon, OLED, Slate, Espresso &amp; Pine themes.\nFor Android 4.x or ultra-low-RAM TVs, v3.0.0 (77 KB) remains on GitHub Releases."
                     android:textColor="?attr/ptMute"
                     android:textSize="11sp" />
             </LinearLayout>

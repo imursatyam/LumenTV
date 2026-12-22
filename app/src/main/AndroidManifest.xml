@@ -23,7 +23,7 @@
     </queries>
 
     <application
-        android:label="Prism TV"
+        android:label="Prism Browser"
         android:icon="@drawable/ic_launcher"
         android:banner="@drawable/banner"
         android:theme="@style/Theme.Prism"

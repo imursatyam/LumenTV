@@ -34,7 +34,7 @@ class RedirectGuardTest {
     }
 
     @Test
-    fun asksUserOnSpoofedSameSiteQueryParamAfterGesture() {
+    fun asksUserOnSpoofedSameSiteQueryParamAfterGestureInStrictMode() {
         val decision = RedirectGuard.evaluate(
             actualUrl = "https://evil.example/?url=https://current-site.com",
             pageHost = "current-site.com",
@@ -47,9 +47,29 @@ class RedirectGuardTest {
             inUserNavWindow = false,
             allowedSites = emptySet(),
             searchEngines = searchEngines,
-            isBlockedHost = isBlocked
+            isBlockedHost = isBlocked,
+            strictRedirectPrompt = true
         )
         assertEquals(RedirectGuard.Decision.AskUser, decision)
+    }
+
+    @Test
+    fun allowsUserGestureToNonBlockedSiteByDefault() {
+        val decision = RedirectGuard.evaluate(
+            actualUrl = "https://legit-target.example/article",
+            pageHost = "current-site.com",
+            adsEnabled = true,
+            sitePaused = false,
+            guardEnabled = true,
+            hasRecentTap = true,
+            gesture = true,
+            lastTapHref = "",
+            inUserNavWindow = false,
+            allowedSites = emptySet(),
+            searchEngines = searchEngines,
+            isBlockedHost = isBlocked
+        )
+        assertEquals(RedirectGuard.Decision.Allow, decision)
     }
 
     @Test

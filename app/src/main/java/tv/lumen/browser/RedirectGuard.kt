@@ -56,7 +56,8 @@ object RedirectGuard {
         inUserNavWindow: Boolean,
         allowedSites: Set<String>,
         searchEngines: Set<String>,
-        isBlockedHost: (String) -> Boolean
+        isBlockedHost: (String) -> Boolean,
+        strictRedirectPrompt: Boolean = false
     ): Decision {
         val actualHost = extractHost(actualUrl)
         if (actualHost.isEmpty()) return Decision.Block("Invalid URL host", false)
@@ -104,9 +105,10 @@ object RedirectGuard {
             }
         }
 
-        // 6. Suspicious cross-site navigation right after a click
+        // 6. User-initiated cross-site click to a non-blocked site:
+        //    Like Chromium/Brave, allow normal clicks unless strict prompting is enabled.
         if (hasRecentTap && gesture) {
-            return Decision.AskUser
+            return if (strictRedirectPrompt) Decision.AskUser else Decision.Allow
         }
 
         // 7. Unrequested background auto-redirect
