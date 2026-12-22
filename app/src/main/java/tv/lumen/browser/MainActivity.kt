@@ -91,23 +91,70 @@ class MainActivity : Activity() {
             "https://easylist.to/easylist/easyprivacy.txt",
             "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext"
         )
+        val SEARCH_ENGINES = setOf(
+            "duckduckgo.com", "google.com", "bing.com", "brave.com", "startpage.com",
+            "ecosia.org", "yahoo.com", "yandex.com", "kagi.com", "qwant.com"
+        )
         val BUILTIN = (
             "doubleclick.net googlesyndication.com googleadservices.com adservice.google.com " +
                 "pagead2.googlesyndication.com google-analytics.com adnxs.com taboola.com outbrain.com criteo.com " +
                 "criteo.net pubmatic.com rubiconproject.com openx.net amazon-adsystem.com moatads.com " +
                 "scorecardresearch.com quantserve.com adsrvr.org casalemedia.com smartadserver.com 2mdn.net " +
-                "advertising.com yieldmo.com mgid.com revcontent.com popads.net propellerads.com adsterra.com " +
-                "exoclick.com juicyads.com zedo.com adform.net bidswitch.net contextweb.com lijit.com sharethrough.com " +
-                "teads.tv imasdk.googleapis.com ads.yahoo.com adcolony.com applovin.com unityads.unity3d.com " +
-                "ads.twitter.com analytics.twitter.com hotjar.com mixpanel.com segment.io fullstory.com"
+                "advertising.com yieldmo.com mgid.com revcontent.com popads.net popcash.net popmyads.com " +
+                "propellerads.com adsterra.com exoclick.com juicyads.com zedo.com adform.net bidswitch.net " +
+                "contextweb.com lijit.com sharethrough.com teads.tv imasdk.googleapis.com ads.yahoo.com " +
+                "adcolony.com applovin.com unityads.unity3d.com ads.twitter.com analytics.twitter.com " +
+                "hotjar.com mixpanel.com segment.io fullstory.com hilltopads.net clickadu.com monetag.com " +
+                "galaksion.com richads.com evadav.com pushground.com rollerads.com bidvertiser.com " +
+                "infolinks.com yllix.com plugrush.com admaven.com ad-maven.com onclickads.net onclickalgo.com " +
+                "highperformanceformat.com effectivegatecpm.com profitablegatecpm.com topcreativeformat.com " +
+                "trafficjunky.com trafficjunky.net trafficfactory.biz ero-advertising.com adspyglass.com " +
+                "realsrv.com magsrv.com acscdn.com clksite.com alwingulla.com a-ads.com coinzilla.com " +
+                "syndication.realsrv.com syndication.exoclick.com syndication.exdynsrv.com exdynsrv.com " +
+                "a.exosrv.com main.exosrv.com ads.exosrv.com go.oclasrv.com oclasrv.com " +
+                "t.co-ad.com popunder.net adskeeper.com adskeeper.co.uk bidgear.com adcash.com " +
+                "onclckmn.com onclckbnr.com onclckvd.com onclckinpg.com pemsrv.com tsyndicate.com " +
+                "juicyads.io mybestmv.com d1v5ir2lpwr8os.cloudfront.net"
             ).split(" ").toSet()
 
         const val GUARD_JS =
-            "(function(){if(window.__lg)return;window.__lg=1;function f(e){var a=null;" +
-                "try{a=e.target&&e.target.closest?e.target.closest('a[href]'):null}catch(x){}" +
-                "try{LumenGuard.tap(a?a.href:'',e.isTrusted?1:0)}catch(x){}}" +
-                "document.addEventListener('click',f,true);document.addEventListener('touchstart',f,true);" +
-                "document.addEventListener('mousedown',f,true)})();"
+            "(function(){if(window.__lg)return;window.__lg=1;" +
+                "function unwrap(h){if(!h)return '';try{var u=new URL(h,location.href);var keys=['uddg','url','target','dest','redirect','goto','q','r'];" +
+                "for(var i=0;i<keys.length;i++){var v=u.searchParams.get(keys[i]);if(v&&(v.indexOf('http://')===0||v.indexOf('https://')===0))return v;}" +
+                "return u.href;}catch(e){return h;}}" +
+                "function f(e){var a=null;try{a=e.target&&e.target.closest?e.target.closest('a[href]'):null;}catch(x){}" +
+                "var href=a?unwrap(a.href):'';try{LumenGuard.tap(href,e.isTrusted?1:0);}catch(x){}}" +
+                "document.addEventListener('click',f,true);" +
+                "document.addEventListener('touchstart',f,true);" +
+                "document.addEventListener('mousedown',f,true);" +
+                "var origOpen=window.open;" +
+                "window.open=function(u,n,s){if(!u||u==='about:blank')return null;" +
+                "try{var t=unwrap(String(u));var ok=LumenGuard.allowOpen(t);if(ok){location.href=t;}}catch(x){}return null;};" +
+                "function killOverlays(){try{var vw=window.innerWidth||1280,vh=window.innerHeight||720;" +
+                "var els=document.querySelectorAll('div,a,section,span,aside');" +
+                "for(var i=0;i<els.length;i++){var el=els[i];" +
+                "if(el.tagName==='HTML'||el.tagName==='BODY'||el.__lOk)continue;" +
+                "var st=getComputedStyle(el);if(st.position!=='fixed'&&st.position!=='absolute')continue;" +
+                "var z=parseInt(st.zIndex,10)||0;if(z<50)continue;" +
+                "var r=el.getBoundingClientRect();if(r.width<vw*0.6||r.height<vh*0.55)continue;" +
+                "var op=parseFloat(st.opacity);var bg=st.backgroundColor||'';" +
+                "var trans=(bg==='transparent'||bg.indexOf('rgba(')===0&&bg.endsWith(', 0)'));" +
+                "var hasMedia=el.querySelector('video,input,textarea,form');" +
+                "if(hasMedia){el.__lOk=1;continue;}" +
+                "var txt=(el.innerText||'').trim();" +
+                "if((!isNaN(op)&&op<0.08)||(trans&&txt.length<4)){" +
+                "el.style.setProperty('pointer-events','none','important');" +
+                "el.style.setProperty('display','none','important');}}}" +
+                "catch(x){}}" +
+                "function injectAntiSkin(){try{if(document.getElementById('lumen-ov'))return;" +
+                "var s=document.createElement('style');s.id='lumen-ov';" +
+                "s.textContent='[id*=\"popunder\"],[class*=\"popunder\"],a[target=\"_blank\"][style*=\"position: fixed\"],a[target=\"_blank\"][style*=\"position:fixed\"]{display:none!important;pointer-events:none!important}';" +
+                "(document.head||document.documentElement).appendChild(s);}catch(x){}}" +
+                "injectAntiSkin();killOverlays();" +
+                "setTimeout(killOverlays,600);setTimeout(killOverlays,1800);setTimeout(killOverlays,3500);" +
+                "try{var moT=0;var mo=new MutationObserver(function(){if(moT)return;moT=setTimeout(function(){moT=0;killOverlays();},400);});" +
+                "if(document.documentElement)mo.observe(document.documentElement,{childList:true,subtree:true});}catch(x){}" +
+                "})();"
 
         const val UA =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
@@ -273,7 +320,7 @@ class MainActivity : Activity() {
                 val sc = u.scheme ?: ""
                 if (sc == "about" || sc == "data" || sc == "blob") return false
                 if (sc != "http" && sc != "https") {
-                    blockedNote(u)
+                    blockedNote(u, false)
                     return true
                 }
                 if (!r.isForMainFrame) return false
@@ -338,16 +385,26 @@ class MainActivity : Activity() {
                 val tmp = WebView(this@MainActivity)
                 tmp.webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(t: WebView, r: WebResourceRequest): Boolean {
-                        if (r.url.scheme == "http" || r.url.scheme == "https") {
-                            if (navAllowed(r.url, gesture)) web.loadUrl(r.url.toString())
+                        val u = r.url
+                        val sc = u.scheme ?: ""
+                        if (sc == "http" || sc == "https") {
+                            val host = u.host ?: ""
+                            if (adsOn() && !isCurrentSitePaused() && engine.isBlockedHost(host)) {
+                                blockedPage.incrementAndGet()
+                                totalBlocked.incrementAndGet()
+                                scheduleShieldUpdate()
+                                blockedNote(u, true)
+                            } else if (navAllowed(u, gesture)) {
+                                web.loadUrl(u.toString())
+                            }
                         } else {
-                            blockedNote(r.url)
+                            blockedNote(u, false)
                         }
-                        t.post { t.destroy() }
+                        t.post { try { t.destroy() } catch (_: Exception) {} }
                         return true
                     }
                 }
-                tmp.postDelayed({ try { tmp.destroy() } catch (_: Exception) {} }, 5000)
+                tmp.postDelayed({ try { tmp.destroy() } catch (_: Exception) {} }, 4000)
                 (msg.obj as WebView.WebViewTransport).webView = tmp
                 msg.sendToTarget()
                 return true
@@ -355,6 +412,7 @@ class MainActivity : Activity() {
 
             override fun onProgressChanged(v: WebView, p: Int) {
                 progress.progress = p
+                if (p >= 20) v.evaluateJavascript(GUARD_JS, null)
             }
 
             override fun onShowCustomView(v: View, cb: CustomViewCallback) {
@@ -521,36 +579,103 @@ class MainActivity : Activity() {
             if (trusted == 1) {
                 lastTapHref = href
                 lastTapTime = SystemClock.uptimeMillis()
+                // Clicking a result on a search engine should always let the destination site open
+                val pageReg = FilterEngine.regDomain(pageHost)
+                if (pageReg in SEARCH_ENGINES && href.isNotEmpty()) {
+                    val h = Uri.parse(href).host ?: ""
+                    if (h.isNotEmpty() && (!adsOn() || !engine.isBlockedHost(h))) {
+                        userNavUntil = lastTapTime + 6000
+                    }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun allowOpen(url: String): Boolean {
+            return try {
+                val u = Uri.parse(url)
+                val sc = u.scheme ?: ""
+                if (sc != "http" && sc != "https") {
+                    blockedNote(u, false)
+                    false
+                } else {
+                    navAllowed(u, true)
+                }
+            } catch (_: Exception) {
+                false
             }
         }
     }
 
-    private fun navAllowed(u: Uri, gesture: Boolean): Boolean {
-        if (!prefs.getBoolean("guard", true)) return true
+    private fun unwrapRedirect(u: Uri): Uri {
+        return try {
+            for (k in listOf("uddg", "url", "target", "dest", "redirect", "goto")) {
+                val v = u.getQueryParameter(k)
+                if (!v.isNullOrEmpty() && (v.startsWith("http://") || v.startsWith("https://"))) {
+                    return Uri.parse(v)
+                }
+            }
+            u
+        } catch (_: Exception) {
+            u
+        }
+    }
+
+    private fun navAllowed(rawUri: Uri, gesture: Boolean): Boolean {
+        val u = unwrapRedirect(rawUri)
         val host = u.host ?: return false
-        val now = SystemClock.uptimeMillis()
         val targetReg = FilterEngine.regDomain(host)
         val pageReg = FilterEngine.regDomain(pageHost)
+
+        // 1. Always block known ad / popunder / redirect networks (even if user clicked an invisible overlay)
+        if (adsOn() && !isCurrentSitePaused() && targetReg != pageReg && engine.isBlockedHost(host)) {
+            blockedPage.incrementAndGet()
+            totalBlocked.incrementAndGet()
+            scheduleShieldUpdate()
+            blockedNote(u, true)
+            return false
+        }
+
+        if (!prefs.getBoolean("guard", true)) return true
+
+        val now = SystemClock.uptimeMillis()
+
+        // 2. Always allow same-site navigation, explicitly allowed sites, or active user navigation window
         if (now < userNavUntil || pageReg.isEmpty() || targetReg == pageReg || allowedSites.contains(targetReg)) {
             return true
         }
-        val recent = now - lastTapTime < 1500
-        val linkHost = if (lastTapHref.isEmpty()) "" else (Uri.parse(lastTapHref).host ?: "")
+
+        val recent = now - lastTapTime < 3500
+
+        // 3. On search engines, clicking a real search result should ALWAYS open the target website
+        if (pageReg in SEARCH_ENGINES && (recent || gesture)) {
+            userNavUntil = now + 6000
+            return true
+        }
+
+        // 4. On any site, if the destination matches the real <a href> link the user clicked, allow it
+        val unwrappedTap = if (lastTapHref.isEmpty()) null else unwrapRedirect(Uri.parse(lastTapHref))
+        val linkHost = unwrappedTap?.host ?: ""
         if (recent && linkHost.isNotEmpty() && FilterEngine.regDomain(linkHost) == targetReg) {
             userNavUntil = now + 6000
             return true
         }
+
+        // 5. Suspicious click leading to a different unknown site (classic overlay / popunder hijack)
         if (recent && gesture) {
             askUser(u)
             return false
         }
-        blockedNote(u)
+
+        // 6. Unrequested background / timer auto-redirect to another site
+        blockedNote(u, false)
         return false
     }
 
-    private fun blockedNote(u: Uri) {
+    private fun blockedNote(u: Uri, isAd: Boolean) {
         prefs.edit().putInt("redir", prefs.getInt("redir", 0) + 1).apply()
-        runOnUiThread { toast("Blocked redirect to ${u.host ?: u.scheme}") }
+        val label = if (isAd) "Blocked ad redirect to " else "Blocked redirect to "
+        runOnUiThread { toast(label + (u.host ?: u.scheme)) }
     }
 
     private fun askUser(u: Uri) = runOnUiThread {
@@ -559,13 +684,13 @@ class MainActivity : Activity() {
         val targetReg = FilterEngine.regDomain(u.host ?: "")
         AlertDialog.Builder(this)
             .setTitle("Open another site?")
-            .setMessage("Your click tried to open ${u.host}. This is often an ad redirect. Allow it?")
+            .setMessage("This click tried to open ${u.host}. Allow navigating there?")
             .setPositiveButton("Allow") { _, _ ->
                 if (targetReg.isNotEmpty()) allowedSites.add(targetReg)
                 userNavUntil = SystemClock.uptimeMillis() + 6000
                 web.loadUrl(u.toString())
             }
-            .setNegativeButton("Block") { _, _ -> blockedNote(u) }
+            .setNegativeButton("Block") { _, _ -> blockedNote(u, false) }
             .setOnDismissListener { dialogOpen = false }
             .show()
     }

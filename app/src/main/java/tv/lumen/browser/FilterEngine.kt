@@ -216,6 +216,20 @@ class FilterEngine {
         return blocked
     }
 
+    /** Checks whether a host (or any parent domain) is explicitly in the blocklist (ignoring third-party/type options). */
+    fun isBlockedHost(host: String): Boolean {
+        var x = host.trim().lowercase().trimEnd('.')
+        if (x.isEmpty()) return false
+        while (true) {
+            if (hostAllow.contains(x)) return false
+            if (hostBlock.contains(x)) return true
+            val i = x.indexOf('.')
+            if (i < 0) break
+            x = x.substring(i + 1)
+        }
+        return false
+    }
+
     fun cosmeticJs(host: String): String {
         val sb = StringBuilder(genericCss.length + 256)
         sb.append(genericCss).append('\n')
