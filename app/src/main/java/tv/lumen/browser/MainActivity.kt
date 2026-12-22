@@ -1697,55 +1697,45 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun unwrapRedirect(u: Uri): Uri {
-        return try {
-            for (k in listOf("uddg", "url", "target", "dest", "redirect", "goto")) {
-                val v = u.getQueryParameter(k)
-                if (!v.isNullOrEmpty() && (v.startsWith("http://") || v.startsWith("https://"))) {
-                    return Uri.parse(v)
-                }
-            }
-            u
-        } catch (_: Exception) {
-            u
-        }
-    }
-
-    private fun navAllowed(rawUri: Uri, gesture: Boolean): Boolean {
-        val u = unwrapRedirect(rawUri)
-        val host = u.host ?: return false
-        val targetReg = FilterEngine.regDomain(host)
-        val pageReg = FilterEngine.regDomain(pageHost)
-
-        if (adsOn() && !isCurrentSitePaused() && targetReg != pageReg && engine.isBlockedHost(host)) {
-            blockedPage.incrementAndGet()
-            totalBlocked.incrementAndGet()
-            blockedDomainsPage.add(host)
-            scheduleShieldUpdate()
-            blockedNote(u, true)
-            return false
-        }
-        if (!prefs.getBoolean("guard", true)) return true
-
+    private fun navAllowed(actualUri: Uri, gesture: Boolean): Boolean {
         val now = SystemClock.uptimeMillis()
-        if (now < userNavUntil || pageReg.isEmpty() || targetReg == pageReg || allowedSites.contains(targetReg)) return true
-
-        val recent = now - lastTapTime < 3500
-        if (pageReg in SEARCH_ENGINES && (recent || gesture)) {
-            userNavUntil = now + 6000
-            return true
+        val hasRecentTap = now - lastTapTime < 3500
+        val decision = RedirectGuard.evaluate(
+            actualUrl = actualUri.toString(),
+            pageHost = pageHost,
+            adsEnabled = adsOn(),
+            sitePaused = isCurrentSitePaused(),
+            guardEnabled = prefs.getBoolean("guard", true),
+            hasRecentTap = hasRecentTap,
+            gesture = gesture,
+            lastTapHref = lastTapHref,
+            inUserNavWindow = now < userNavUntil,
+            allowedSites = allowedSites,
+            searchEngines = SEARCH_ENGINES,
+            isBlockedHost = { host -> engine.isBlockedHost(host) }
+        )
+        return when (decision) {
+            is RedirectGuard.Decision.Allow -> {
+                if (hasRecentTap && FilterEngine.regDomain(actualUri.host ?: "") != FilterEngine.regDomain(pageHost)) {
+                    userNavUntil = now + 6000
+                }
+                true
+            }
+            is RedirectGuard.Decision.Block -> {
+                if (decision.isAd) {
+                    blockedPage.incrementAndGet()
+                    totalBlocked.incrementAndGet()
+                    blockedDomainsPage.add(decision.reason)
+                    scheduleShieldUpdate()
+                }
+                blockedNote(actualUri, decision.isAd)
+                false
+            }
+            is RedirectGuard.Decision.AskUser -> {
+                askUser(actualUri)
+                false
+            }
         }
-        val linkHost = if (lastTapHref.isEmpty()) "" else (unwrapRedirect(Uri.parse(lastTapHref)).host ?: "")
-        if (recent && linkHost.isNotEmpty() && FilterEngine.regDomain(linkHost) == targetReg) {
-            userNavUntil = now + 6000
-            return true
-        }
-        if (recent && gesture) {
-            askUser(u)
-            return false
-        }
-        blockedNote(u, false)
-        return false
     }
 
     private fun blockedNote(u: Uri, isAd: Boolean) {
