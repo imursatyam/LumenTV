@@ -204,6 +204,7 @@ class MainActivity : AppCompatActivity() {
 
     // Views — Rail
     private lateinit var navRail: LinearLayout
+    private lateinit var railDivider: View
     private lateinit var railHome: View
     private lateinit var railBrowse: View
     private lateinit var railTabs: View
