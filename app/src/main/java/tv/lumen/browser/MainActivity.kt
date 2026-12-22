@@ -936,7 +936,7 @@ class MainActivity : AppCompatActivity() {
             options.add(if (paused) "Resume Shield on $reg" else "Pause Shield on $reg")
             actions.add {
                 if (paused) pausedSites.remove(reg) else pausedSites.add(reg)
-                savePausedSites()
+                prefs.edit().putStringSet("pausedSites", HashSet(pausedSites)).apply()
                 updateShieldUi()
                 toast(if (paused) "Shield resumed on $reg" else "Shield paused on $reg")
                 if (!web.url.isNullOrEmpty()) web.reload()
@@ -1985,7 +1985,7 @@ class MainActivity : AppCompatActivity() {
         isExiting = true
         cleanupBackgroundResources()
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
                 finishAndRemoveTask()
             } else {
                 finishAffinity()
