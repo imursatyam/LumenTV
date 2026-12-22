@@ -578,15 +578,19 @@ class MainActivity : AppCompatActivity() {
             onOpen = { idx ->
                 activeTab = idx
                 updateBadges()
+                applyPrivacyModeForActiveTab()
                 val t = tabs[idx]
                 if (t.url.isBlank()) switchScreen(Screen.HOME) else loadUrlOrSearch(t.url)
             },
             onClose = { idx ->
                 if (tabs.size > 1) {
+                    val wasPrivate = tabs[idx].incognito
                     tabs.removeAt(idx)
                     activeTab = activeTab.coerceAtMost(tabs.lastIndex)
                     saveTabs()
                     updateBadges()
+                    if (wasPrivate) web.clearCache(false)
+                    applyPrivacyModeForActiveTab()
                     tabsAdapter.notifyDataSetChanged()
                 }
             }
@@ -1326,6 +1330,13 @@ class MainActivity : AppCompatActivity() {
         railDlBadge.text = active.toString()
     }
 
+    private fun applyPrivacyModeForActiveTab() {
+        val priv = isIncognito()
+        web.settings.cacheMode = if (priv) WebSettings.LOAD_NO_CACHE else WebSettings.LOAD_DEFAULT
+        CookieManager.getInstance().setAcceptCookie(!priv)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, if (priv) false else thirdCookiesOn())
+    }
+
     private fun createNewTab(incognito: Boolean) {
         if (tabs.size >= MAX_TABS) {
             toast("Maximum $MAX_TABS tabs reached")
@@ -1335,17 +1346,33 @@ class MainActivity : AppCompatActivity() {
         activeTab = tabs.lastIndex
         saveTabs()
         updateBadges()
-        CookieManager.getInstance().setAcceptCookie(!incognito)
+        applyPrivacyModeForActiveTab()
         switchScreen(Screen.HOME)
         railHome.requestFocus()
-        toast(if (incognito) "Opened private tab" else "Opened new tab")
+        if (incognito) {
+            dialogBuilder()
+                .setTitle("Private tab limits")
+                .setMessage(
+                    "History is not saved, cookies are disabled, and caching is turned off while in a private tab.\n\n" +
+                        "Note: Android's system WebView shares one underlying storage process across tabs on most TVs, so some site storage may still persist until you clear data in Settings."
+                )
+                .setPositiveButton("Got it", null)
+                .show()
+        } else {
+            toast("Opened new tab")
+        }
     }
 
     private fun loadUrlOrSearch(input: String) {
         val q = input.trim()
         if (q.isEmpty()) return
+        val low = q.lowercase(Locale.ROOT)
+        if (low.startsWith("javascript:") || low.startsWith("file://") || low.startsWith("content://")) {
+            toast("Blocked unsupported URL scheme")
+            return
+        }
         val u = when {
-            q.startsWith("http://") || q.startsWith("https://") -> q
+            low.startsWith("http://") || low.startsWith("https://") -> q
             !q.contains(" ") && q.contains(".") -> "https://$q"
             else -> searchPreset().queryPrefix + URLEncoder.encode(q, "UTF-8")
         }
@@ -1353,7 +1380,7 @@ class MainActivity : AppCompatActivity() {
         urlBar.setText(u)
         homeSearch.setText("")
         findBar.visibility = View.GONE
-        CookieManager.getInstance().setAcceptCookie(!isIncognito())
+        applyPrivacyModeForActiveTab()
         tabs.getOrNull(activeTab)?.let {
             it.url = u
             it.title = Uri.parse(u).host?.removePrefix("www.") ?: u
