@@ -1,0 +1,73 @@
+<resources>
+    <color name="bg">#0A0E17</color>
+    <color name="bg_top">#12192B</color>
+    <color name="surface">#141C2E</color>
+    <color name="surface_elevated">#1B253D</color>
+    <color name="surface_focused">#253352</color>
+    <color name="border">#24304A</color>
+    <color name="ink">#F4F6FC</color>
+    <color name="mute">#8E9BB8</color>
+    <color name="accent">#FFB84D</color>
+    <color name="accent_soft">#29FFB84D</color>
+    <color name="good">#3DD68C</color>
+    <color name="good_soft">#243DD68C</color>
+    <color name="warn">#FF6B6B</color>
+    <color name="warn_soft">#24FF6B6B</color>
+    <color name="scrim">#B305080F</color>
+
+    <style name="Theme.Lumen" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorControlActivated">@color/accent</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+    </style>
+
+    <style name="BarIcon" parent="android:Widget.Material.Button">
+        <item name="android:background">@drawable/key_bg</item>
+        <item name="android:minWidth">46dp</item>
+        <item name="android:minHeight">46dp</item>
+        <item name="android:layout_width">46dp</item>
+        <item name="android:layout_height">46dp</item>
+        <item name="android:padding">11dp</item>
+        <item name="android:layout_marginRight">8dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="Key" parent="android:Widget.Material.Button">
+        <item name="android:background">@drawable/key_bg</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minHeight">46dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingRight">16dp</item>
+        <item name="android:layout_marginRight">8dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="PanelSwitch">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">54dp</item>
+        <item name="android:background">@drawable/key_bg</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingRight">16dp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+    </style>
+
+    <style name="SectionTitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/accent</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.12</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:layout_marginTop">20dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+    </style>
+</resources>

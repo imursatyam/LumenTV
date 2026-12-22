@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#0B101D" android:pathData="M0,0 H320 V180 H0 Z" />
+    <path android:fillColor="#26FFB84D" android:pathData="M42,-10 A95,95 0 1,0 42,180 A95,95 0 1,0 42,-10 Z" />
+    <path android:fillColor="#1E4F7CFF" android:pathData="M280,10 A90,90 0 1,0 280,190 A90,90 0 1,0 280,10 Z" />
+    <!-- Emblem -->
+    <path android:fillColor="#1A243B" android:strokeColor="#FFB84D" android:strokeWidth="3"
+        android:pathData="M78,52 H122 A14,14 0 0,1 136,66 V114 A14,14 0 0,1 122,128 H78 A14,14 0 0,1 64,114 V66 A14,14 0 0,1 78,52 Z" />
+    <path android:fillColor="#FFB84D" android:pathData="M82,66 H94 V104 H118 V114 H82 Z" />
+    <path android:fillColor="#FFE0A3" android:pathData="M106,66 H118 V78 H106 Z" />
+    <!-- Geometric wordmark bars / dots -->
+    <path android:fillColor="#F4F6FC" android:pathData="M158,68 H168 V106 H188 V114 H158 Z" />
+    <path android:fillColor="#F4F6FC" android:pathData="M196,82 H205 V103 A4,4 0 0,0 213,103 V82 H222 V114 H213 V110 A10,10 0 0,1 196,104 Z" />
+    <path android:fillColor="#F4F6FC" android:pathData="M232,82 H241 V114 H232 Z M232,70 H241 V78 H232 Z" />
+    <path android:fillColor="#FFB84D" android:pathData="M250,82 H259 V114 H250 Z M250,70 H259 V78 H250 Z" />
+</vector>

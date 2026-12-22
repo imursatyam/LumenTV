@@ -1,0 +1,455 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_home">
+
+    <LinearLayout
+        android:id="@+id/mainContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!-- Floating Toolbar -->
+        <LinearLayout
+            android:id="@+id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="20dp"
+            android:layout_marginRight="20dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/bg_bar"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
+
+            <ImageButton
+                android:id="@+id/back"
+                style="@style/BarIcon"
+                android:contentDescription="Back"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_back" />
+
+            <ImageButton
+                android:id="@+id/forward"
+                style="@style/BarIcon"
+                android:contentDescription="Forward"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_forward" />
+
+            <ImageButton
+                android:id="@+id/reload"
+                style="@style/BarIcon"
+                android:contentDescription="Reload"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_reload" />
+
+            <ImageButton
+                android:id="@+id/homeBtn"
+                style="@style/BarIcon"
+                android:contentDescription="Home"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_home" />
+
+            <EditText
+                android:id="@+id/url"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_marginRight="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/url_bg"
+                android:hint="Search or enter website URL"
+                android:imeOptions="actionGo"
+                android:inputType="textUri"
+                android:paddingLeft="18dp"
+                android:paddingRight="18dp"
+                android:singleLine="true"
+                android:textColor="@color/ink"
+                android:textColorHint="@color/mute"
+                android:textSize="15sp" />
+
+            <Button
+                android:id="@+id/shield"
+                android:layout_width="112dp"
+                android:layout_height="46dp"
+                android:layout_marginRight="8dp"
+                android:background="@drawable/shield_on_bg"
+                android:minWidth="0dp"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:singleLine="true"
+                android:stateListAnimator="@null"
+                android:text="Shield · 0"
+                android:textAllCaps="false"
+                android:textColor="@color/good"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/bookmarkBtn"
+                style="@style/BarIcon"
+                android:contentDescription="Bookmark page"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_star" />
+
+            <ImageButton
+                android:id="@+id/gear"
+                style="@style/BarIcon"
+                android:layout_marginRight="0dp"
+                android:contentDescription="Settings"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_settings" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:layout_marginLeft="24dp"
+            android:layout_marginRight="24dp"
+            android:max="100"
+            android:progressBackgroundTint="#00000000"
+            android:progressTint="@color/accent"
+            android:visibility="invisible" />
+
+        <!-- Content Area -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <WebView
+                android:id="@+id/web"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:focusable="true"
+                android:visibility="gone" />
+
+            <!-- Redesigned Responsive TV Home -->
+            <ScrollView
+                android:id="@+id/home"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_home"
+                android:clipToPadding="false"
+                android:paddingLeft="32dp"
+                android:paddingRight="32dp"
+                android:paddingTop="18dp"
+                android:paddingBottom="28dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="bottom"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/greet"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:letterSpacing="-0.02"
+                                android:text="Good evening"
+                                android:textColor="@color/ink"
+                                android:textSize="34sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/chip"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:background="@drawable/chip_bg"
+                                android:paddingLeft="14dp"
+                                android:paddingRight="14dp"
+                                android:paddingTop="6dp"
+                                android:paddingBottom="6dp"
+                                android:textColor="@color/ink"
+                                android:textSize="13sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="end"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/clock"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/ink"
+                                android:textSize="28sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/dateText"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/mute"
+                                android:textSize="13sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="24dp"
+                        android:layout_marginBottom="12dp"
+                        android:letterSpacing="0.12"
+                        android:text="QUICK ACCESS"
+                        android:textColor="@color/mute"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <GridLayout
+                        android:id="@+id/tiles"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:columnCount="4" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="Tip: On web pages, move the cursor to the top edge and press Up to return to the address bar. Long-press OK on a tile to remove it."
+                        android:textColor="@color/mute"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </ScrollView>
+
+            <View
+                android:id="@+id/cursor"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:background="@drawable/cursor"
+                android:elevation="12dp"
+                android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- Dim Scrim behind Settings Drawer -->
+    <View
+        android:id="@+id/panelScrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/scrim"
+        android:clickable="true"
+        android:focusable="false"
+        android:visibility="gone" />
+
+    <!-- Modern Settings Drawer -->
+    <ScrollView
+        android:id="@+id/panel"
+        android:layout_width="420dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="end"
+        android:background="@drawable/bg_panel"
+        android:elevation="16dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="24dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Settings"
+                    android:textColor="@color/ink"
+                    android:textSize="26sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/close"
+                    style="@style/Key"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="0dp"
+                    android:text="Done" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/SectionTitle"
+                android:text="Ad Blocker &amp; Privacy" />
+
+            <Switch
+                android:id="@+id/swAds"
+                style="@style/PanelSwitch"
+                android:text="Block ads and trackers" />
+
+            <Switch
+                android:id="@+id/swSite"
+                style="@style/PanelSwitch"
+                android:text="Pause shield on current site"
+                android:visibility="gone" />
+
+            <Switch
+                android:id="@+id/swCos"
+                style="@style/PanelSwitch"
+                android:text="Hide empty ad spaces" />
+
+            <Switch
+                android:id="@+id/swGuard"
+                style="@style/PanelSwitch"
+                android:text="Redirect and popup guard" />
+
+            <TextView
+                android:id="@+id/stats"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="10dp"
+                android:lineSpacingExtra="3dp"
+                android:textColor="@color/mute"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/update"
+                style="@style/Key"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginRight="0dp"
+                android:text="Update filter lists" />
+
+            <TextView
+                style="@style/SectionTitle"
+                android:text="Page Zoom" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/zoomOut"
+                    style="@style/Key"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="−" />
+
+                <TextView
+                    android:id="@+id/zoomLabel"
+                    android:layout_width="88dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="100%"
+                    android:textColor="@color/ink"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/zoomIn"
+                    style="@style/Key"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="0dp"
+                    android:layout_weight="1"
+                    android:text="+" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/SectionTitle"
+                android:text="Private DNS (System)" />
+
+            <TextView
+                android:id="@+id/dnsState"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:textColor="@color/mute"
+                android:textSize="12sp" />
+
+            <RadioGroup
+                android:id="@+id/rg"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <EditText
+                android:id="@+id/custom"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/url_bg"
+                android:hint="dns.example.com"
+                android:imeOptions="actionDone"
+                android:inputType="textUri"
+                android:paddingLeft="16dp"
+                android:paddingRight="16dp"
+                android:singleLine="true"
+                android:textColor="@color/ink"
+                android:textColorHint="@color/mute"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/apply"
+                style="@style/Key"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginRight="0dp"
+                android:text="Apply DNS" />
+
+            <TextView
+                android:id="@+id/grant"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/url_bg"
+                android:padding="12dp"
+                android:textColor="@color/mute"
+                android:textIsSelectable="true"
+                android:textSize="11sp"
+                android:visibility="gone" />
+
+            <TextView
+                style="@style/SectionTitle"
+                android:text="Data &amp; Bookmarks" />
+
+            <Button
+                android:id="@+id/clearData"
+                style="@style/Key"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginRight="0dp"
+                android:layout_marginBottom="8dp"
+                android:text="Clear cookies, cache &amp; history" />
+
+            <Button
+                android:id="@+id/resetBookmarks"
+                style="@style/Key"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginRight="0dp"
+                android:text="Reset default home tiles" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>
