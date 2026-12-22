@@ -63,6 +63,7 @@ class FaviconCache(context: Context) {
                             if (bytes != null && bytes.isNotEmpty()) {
                                 val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                                 if (decoded != null) {
+                                    if (!cacheDir.exists()) cacheDir.mkdirs()
                                     disk.writeBytes(bytes)
                                     bmp = decoded
                                 }

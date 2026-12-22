@@ -66,7 +66,7 @@ class MainActivity : AppCompatActivity() {
     enum class Screen { HOME, BROWSE, TABS, DOWNLOADS, HISTORY, SHIELD, SETTINGS }
 
     companion object {
-        const val APP_VERSION = "5.1.0"
+        const val APP_VERSION = "5.2.0"
         const val MAX_TABS = 8
         const val MAX_HISTORY = 120
         const val AUTO_UPDATE_MS = 7L * 24 * 60 * 60 * 1000
@@ -87,12 +87,20 @@ class MainActivity : AppCompatActivity() {
             "Fast" to (58f to 116f)
         )
 
+        // Only invert pages whose effective background is actually bright (prevents flipping dark sites white)
         const val DARK_WEB_JS =
-            "(function(){if(document.getElementById('prism-dark'))return;" +
+            "(function(){try{if(document.getElementById('prism-dark'))return;" +
+                "function lum(bg){if(!bg||bg==='transparent'||bg==='rgba(0, 0, 0, 0)')return -1;" +
+                "var m=bg.match(/\\d+/g);if(!m||m.length<3)return -1;" +
+                "return 0.299*Number(m[0])+0.587*Number(m[1])+0.114*Number(m[2]);}" +
+                "var b=document.body?lum(getComputedStyle(document.body).backgroundColor):-1;" +
+                "var h=lum(getComputedStyle(document.documentElement).backgroundColor);" +
+                "var l=(b>=0)?b:h;" +
+                "if(l>=0&&l<110)return;" +
                 "var s=document.createElement('style');s.id='prism-dark';" +
                 "s.textContent='html{filter:invert(0.9) hue-rotate(180deg)!important;background:#111!important}" +
                 "img,video,picture,canvas,svg,iframe{filter:invert(1) hue-rotate(180deg)!important}';" +
-                "(document.head||document.documentElement).appendChild(s);})();"
+                "(document.head||document.documentElement).appendChild(s);}catch(e){}})();"
 
         val SEARCH_PRESETS = listOf(
             SearchEnginePreset("DuckDuckGo", "https://duckduckgo.com/?q="),
@@ -288,16 +296,18 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swJs: Switch
     private lateinit var swThirdCookies: Switch
     private lateinit var swBlockImages: Switch
+    private lateinit var moreBtn: ImageButton
     private lateinit var pickThemeBtn: Button
     private lateinit var pickSearchBtn: Button
     private lateinit var pickCursorSpeedBtn: Button
-    private lateinit var zoomLabel: TextView
     private lateinit var dnsStateText: TextView
     private lateinit var dnsGrantHint: TextView
     private lateinit var storageInfo: TextView
 
     // State
     private var currentScreen = Screen.HOME
+    private var updatingSiteSwitch = false
+    private var lastDlCount = -1
     @Volatile private var engine = FilterEngine()
     @Volatile private var pageHost = ""
     private val blockedPage = AtomicInteger(0)
@@ -362,6 +372,14 @@ class MainActivity : AppCompatActivity() {
         theme.resolveAttribute(attrRes, tv, true)
         return tv.data
     }
+    private fun isLightTheme(): Boolean {
+        val idx = prefs.getInt("themeIdx", 0).coerceIn(0, THEMES.lastIndex)
+        return THEMES[idx].second == R.style.Theme_Prism_Light || THEMES[idx].second == R.style.Theme_Prism_Paper
+    }
+    private fun dialogBuilder(): AlertDialog.Builder {
+        val styleRes = if (isLightTheme()) R.style.PrismDialog_Light else R.style.PrismDialog_Dark
+        return AlertDialog.Builder(this, styleRes)
+    }
     private fun searchPreset(): SearchEnginePreset = SEARCH_PRESETS[prefs.getInt("searchIdx", 0).coerceIn(0, SEARCH_PRESETS.lastIndex)]
     private fun activeUa() = if (desktopMode()) UA_DESKTOP else UA_MOBILE
     private fun isIncognito() = tabs.getOrNull(activeTab)?.incognito == true
@@ -405,8 +423,23 @@ class MainActivity : AppCompatActivity() {
         updateClockAndGreeting()
         updateBadges()
         updateShieldUi()
-        switchScreen(Screen.HOME)
-        homeSearch.requestFocus()
+        val savedScreenName = savedInstanceState?.getString("screen")
+        val savedUrl = savedInstanceState?.getString("url")
+        if (!savedUrl.isNullOrEmpty() && savedScreenName == Screen.BROWSE.name) {
+            loadUrlOrSearch(savedUrl)
+        } else if (!savedScreenName.isNullOrEmpty()) {
+            val target = try { Screen.valueOf(savedScreenName) } catch (_: Exception) { Screen.HOME }
+            switchScreen(target)
+        } else {
+            switchScreen(Screen.HOME)
+            railHome.requestFocus()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("screen", currentScreen.name)
+        outState.putString("url", web.url ?: tabs.getOrNull(activeTab)?.url ?: "")
     }
 
     private fun bindViews() {
@@ -439,6 +472,7 @@ class MainActivity : AppCompatActivity() {
         reloadBtn = findViewById(R.id.reloadBtn)
         topShieldBtn = findViewById(R.id.topShieldBtn)
         topTabsBtn = findViewById(R.id.topTabsBtn)
+        moreBtn = findViewById(R.id.moreBtn)
         progress = findViewById(R.id.progress)
         findBar = findViewById(R.id.findBar)
         findInput = findViewById(R.id.findInput)
@@ -474,7 +508,6 @@ class MainActivity : AppCompatActivity() {
         pickThemeBtn = findViewById(R.id.pickThemeBtn)
         pickSearchBtn = findViewById(R.id.pickSearchBtn)
         pickCursorSpeedBtn = findViewById(R.id.pickCursorSpeedBtn)
-        zoomLabel = findViewById(R.id.zoomLabel)
         dnsStateText = findViewById(R.id.dnsStateText)
         dnsGrantHint = findViewById(R.id.dnsGrantHint)
         storageInfo = findViewById(R.id.storageInfo)
@@ -704,7 +737,7 @@ class MainActivity : AppCompatActivity() {
                         handler.cancel()
                         return@runOnUiThread
                     }
-                    AlertDialog.Builder(this@MainActivity)
+                    dialogBuilder()
                         .setTitle("Security warning")
                         .setMessage("Untrusted certificate for ${Uri.parse(error.url ?: "").host ?: "this site"}. Go back for safety?")
                         .setPositiveButton("Go back") { _, _ -> handler.cancel() }
@@ -715,7 +748,22 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean {
-                toast("Page ran out of memory — returning home.")
+                toast("Page ran out of memory — recovering browser.")
+                try {
+                    val parent = v.parent as? ViewGroup
+                    val idx = parent?.indexOfChild(v) ?: -1
+                    parent?.removeView(v)
+                    v.destroy()
+                    if (parent != null && idx >= 0) {
+                        val fresh = WebView(this@MainActivity)
+                        fresh.id = R.id.web
+                        fresh.isFocusable = true
+                        parent.addView(fresh, idx, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                        web = fresh
+                        setupWebView()
+                    }
+                } catch (_: Exception) {
+                }
                 switchScreen(Screen.HOME)
                 return true
             }
@@ -794,14 +842,8 @@ class MainActivity : AppCompatActivity() {
         }
         topTabsBtn.setOnClickListener { switchScreen(Screen.TABS) }
         findViewById<ImageButton>(R.id.voiceBtn).setOnClickListener { launchVoiceSearch() }
-        findViewById<ImageButton>(R.id.findBtn).setOnClickListener { openFindBar() }
         findViewById<ImageButton>(R.id.starBtn).setOnClickListener { addCurrentBookmark() }
-        findViewById<ImageButton>(R.id.toggleRailBtn).setOnClickListener {
-            val next = if (navRail.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-            navRail.visibility = next
-            railDivider.visibility = next
-            if (next == View.VISIBLE) railHome.requestFocus()
-        }
+        moreBtn.setOnClickListener { showMoreMenu(it) }
         urlBar.setOnEditorActionListener { v, a, _ ->
             if (a == EditorInfo.IME_ACTION_GO || a == EditorInfo.IME_NULL) {
                 loadUrlOrSearch(v.text.toString())
@@ -810,6 +852,75 @@ class MainActivity : AppCompatActivity() {
                 false
             }
         }
+    }
+
+    private fun showMoreMenu(anchor: View) {
+        val menu = androidx.appcompat.widget.PopupMenu(this, anchor)
+        menu.menu.add(0, 1, 1, "New tab")
+        menu.menu.add(0, 2, 2, "New private tab")
+        menu.menu.add(0, 3, 3, "Find in page")
+        menu.menu.add(0, 4, 4, "Zoom in  (${zoomPercent}%)")
+        menu.menu.add(0, 5, 5, "Zoom out  (${zoomPercent}%)")
+        menu.menu.add(0, 6, 6, "Reset zoom (100%)")
+        menu.menu.add(0, 7, 7, "Desktop site").apply {
+            isCheckable = true
+            isChecked = desktopMode()
+        }
+        menu.menu.add(0, 8, 8, "Darken bright sites").apply {
+            isCheckable = true
+            isChecked = darkWebOn()
+        }
+        menu.menu.add(0, 9, 9, "Downloads")
+        menu.menu.add(0, 10, 10, "History")
+        menu.menu.add(0, 11, 11, "Copy page URL")
+        menu.menu.add(0, 12, 12, if (navRail.visibility == View.VISIBLE) "Hide sidebar" else "Show sidebar")
+        menu.menu.add(0, 13, 13, "Settings")
+
+        menu.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> createNewTab(false)
+                2 -> createNewTab(true)
+                3 -> openFindBar()
+                4 -> { changeZoom(10); toast("Zoom: $zoomPercent%") }
+                5 -> { changeZoom(-10); toast("Zoom: $zoomPercent%") }
+                6 -> { zoomPercent = 100; web.settings.textZoom = 100; prefs.edit().putInt("zoom", 100).apply(); toast("Zoom reset to 100%") }
+                7 -> {
+                    val next = !desktopMode()
+                    prefs.edit().putBoolean("desktop", next).apply()
+                    swDesktop.isChecked = next
+                    web.settings.userAgentString = activeUa()
+                    if (!web.url.isNullOrEmpty()) web.reload()
+                }
+                8 -> {
+                    val next = !darkWebOn()
+                    prefs.edit().putBoolean("darkWeb", next).apply()
+                    swDarkWeb.isChecked = next
+                    if (!web.url.isNullOrEmpty()) web.reload()
+                }
+                9 -> switchScreen(Screen.DOWNLOADS)
+                10 -> switchScreen(Screen.HISTORY)
+                11 -> {
+                    val u = web.url ?: ""
+                    if (u.isNotEmpty()) {
+                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("URL", u))
+                        toast("URL copied")
+                    }
+                }
+                12 -> toggleRail()
+                13 -> switchScreen(Screen.SETTINGS)
+            }
+            true
+        }
+        menu.show()
+    }
+
+    private fun toggleRail() {
+        val next = if (navRail.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        navRail.visibility = next
+        railDivider.visibility = next
+        if (next == View.VISIBLE) railHome.requestFocus()
+        else if (currentScreen == Screen.BROWSE) web.requestFocus()
     }
 
     private fun setupHomeControls() {
@@ -914,6 +1025,7 @@ class MainActivity : AppCompatActivity() {
             updateShieldUi()
         }
         swSite.setOnCheckedChangeListener { _, paused ->
+            if (updatingSiteSwitch) return@setOnCheckedChangeListener
             val reg = FilterEngine.regDomain(pageHost)
             if (reg.isNotEmpty()) {
                 if (paused) pausedSites.add(reg) else pausedSites.remove(reg)
@@ -961,20 +1073,13 @@ class MainActivity : AppCompatActivity() {
         pickThemeBtn.setOnClickListener { showThemeDialog() }
         pickSearchBtn.setOnClickListener { showSearchEngineDialog() }
         pickCursorSpeedBtn.setOnClickListener { showCursorSpeedDialog() }
-        findViewById<Button>(R.id.zoomOutBtn).setOnClickListener { changeZoom(-10) }
-        findViewById<Button>(R.id.zoomInBtn).setOnClickListener { changeZoom(10) }
-        findViewById<Button>(R.id.resetZoomBtn).setOnClickListener {
-            zoomPercent = 100
-            web.settings.textZoom = 100
-            prefs.edit().putInt("zoom", 100).apply()
-            zoomLabel.text = "100%"
-        }
         findViewById<Button>(R.id.pickDnsBtn).setOnClickListener { showDnsDialog() }
         findViewById<Button>(R.id.clearCacheBtn).setOnClickListener {
             web.clearCache(true)
             favicons.clear()
-            cacheDir.deleteRecursively()
-            cacheDir.mkdirs()
+            cacheDir.listFiles()?.forEach { f ->
+                if (f.name != "favicons") f.deleteRecursively()
+            }
             refreshSettingsUi()
             toast("Cache cleared")
         }
@@ -996,7 +1101,6 @@ class MainActivity : AppCompatActivity() {
         pickThemeBtn.text = "Theme: ${THEMES[themeIdx].first}"
         pickSearchBtn.text = "Search engine: ${searchPreset().name}"
         pickCursorSpeedBtn.text = "Cursor speed: ${cursorSpeedPair().first}"
-        zoomLabel.text = "$zoomPercent%"
         dnsStateText.text = "Current system DNS: ${currentDns()}"
         Thread {
             val cacheMb = dirSize(cacheDir) / (1024f * 1024f)
@@ -1018,7 +1122,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val list = pausedSites.toList().sorted()
-        AlertDialog.Builder(this)
+        dialogBuilder()
             .setTitle("Paused sites (${list.size})")
             .setItems(list.toTypedArray()) { _, idx ->
                 val domain = list[idx]
@@ -1040,7 +1144,7 @@ class MainActivity : AppCompatActivity() {
     private fun showCursorSpeedDialog() {
         val names = CURSOR_SPEEDS.map { it.first }.toTypedArray()
         val cur = prefs.getInt("cursorSpeed", 1).coerceIn(0, CURSOR_SPEEDS.lastIndex)
-        AlertDialog.Builder(this)
+        dialogBuilder()
             .setTitle("Cursor speed")
             .setSingleChoiceItems(names, cur) { d, idx ->
                 prefs.edit().putInt("cursorSpeed", idx).apply()
@@ -1052,7 +1156,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun confirmResetSettings() {
-        AlertDialog.Builder(this)
+        dialogBuilder()
             .setTitle("Reset all settings?")
             .setMessage("Restores default theme, search engine, zoom, cursor speed, and privacy toggles. Bookmarks and downloads are kept.")
             .setPositiveButton("Reset") { _, _ ->
@@ -1074,7 +1178,7 @@ class MainActivity : AppCompatActivity() {
     private fun showThemeDialog() {
         val names = THEMES.map { it.first }.toTypedArray()
         val cur = prefs.getInt("themeIdx", 0).coerceIn(0, THEMES.lastIndex)
-        AlertDialog.Builder(this)
+        dialogBuilder()
             .setTitle("Choose theme")
             .setSingleChoiceItems(names, cur) { d, idx ->
                 d.dismiss()
@@ -1090,7 +1194,7 @@ class MainActivity : AppCompatActivity() {
     private fun showSearchEngineDialog() {
         val names = SEARCH_PRESETS.map { it.name }.toTypedArray()
         val cur = prefs.getInt("searchIdx", 0).coerceIn(0, SEARCH_PRESETS.lastIndex)
-        AlertDialog.Builder(this)
+        dialogBuilder()
             .setTitle("Default search engine")
             .setSingleChoiceItems(names, cur) { d, idx ->
                 prefs.edit().putInt("searchIdx", idx).apply()
@@ -1105,7 +1209,7 @@ class MainActivity : AppCompatActivity() {
     private fun showDnsDialog() {
         val names = DNS_PRESETS.map { it.first }.toTypedArray()
         val cur = prefs.getInt("dnsIdx", 0).coerceIn(0, DNS_PRESETS.lastIndex)
-        AlertDialog.Builder(this)
+        dialogBuilder()
             .setTitle("Private DNS")
             .setSingleChoiceItems(names, cur) { d, idx ->
                 d.dismiss()
@@ -1115,7 +1219,7 @@ class MainActivity : AppCompatActivity() {
                         hint = "dns.adguard-dns.com"
                         setText(prefs.getString("customDns", ""))
                     }
-                    AlertDialog.Builder(this)
+                    dialogBuilder()
                         .setTitle("Custom DNS hostname")
                         .setView(input)
                         .setPositiveButton("Apply") { _, _ ->
@@ -1174,7 +1278,6 @@ class MainActivity : AppCompatActivity() {
         zoomPercent = (zoomPercent + delta).coerceIn(70, 180)
         web.settings.textZoom = zoomPercent
         prefs.edit().putInt("zoom", zoomPercent).apply()
-        zoomLabel.text = "$zoomPercent%"
     }
 
     private fun launchVoiceSearch() {
@@ -1197,7 +1300,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val host = Uri.parse(url).host ?: "website"
-        AlertDialog.Builder(this)
+        dialogBuilder()
             .setTitle("Download file?")
             .setMessage("Download from $host into Prism TV Downloads?")
             .setPositiveButton("Download") { _, _ ->
@@ -1210,8 +1313,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun onDownloadsChanged() {
-        downloadsAdapter.notifyDataSetChanged()
-        dlEmptyText.visibility = if (downloader.items.isEmpty()) View.VISIBLE else View.GONE
+        val count = downloader.items.size
+        if (count != lastDlCount) {
+            lastDlCount = count
+            downloadsAdapter.notifyDataSetChanged()
+        } else {
+            downloader.items.forEachIndexed { idx, item ->
+                if (item.status == DownloadStatus.DOWNLOADING) {
+                    downloadsAdapter.notifyItemChanged(idx)
+                }
+            }
+        }
+        dlEmptyText.visibility = if (count == 0) View.VISIBLE else View.GONE
         val active = downloader.activeCount()
         railDlBadge.visibility = if (active > 0) View.VISIBLE else View.GONE
         railDlBadge.text = active.toString()
@@ -1228,7 +1341,7 @@ class MainActivity : AppCompatActivity() {
         updateBadges()
         CookieManager.getInstance().setAcceptCookie(!incognito)
         switchScreen(Screen.HOME)
-        homeSearch.requestFocus()
+        railHome.requestFocus()
         toast(if (incognito) "Opened private tab" else "Opened new tab")
     }
 
@@ -1297,8 +1410,10 @@ class MainActivity : AppCompatActivity() {
         val reg = FilterEngine.regDomain(pageHost)
         if (reg.isNotEmpty()) {
             swSite.visibility = View.VISIBLE
+            updatingSiteSwitch = true
             swSite.text = "Pause shield on $reg"
             swSite.isChecked = paused
+            updatingSiteSwitch = false
         } else {
             swSite.visibility = View.GONE
         }
@@ -1442,7 +1557,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun confirmRemoveBookmark(index: Int) {
         val bm = bookmarks.getOrNull(index) ?: return
-        AlertDialog.Builder(this)
+        dialogBuilder()
             .setTitle("Remove bookmark?")
             .setMessage("Remove \"${bm.name}\" from Quick Access?")
             .setPositiveButton("Remove") { _, _ ->
@@ -1519,7 +1634,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun confirmClearAllData() {
-        AlertDialog.Builder(this)
+        dialogBuilder()
             .setTitle("Clear all browsing data?")
             .setMessage("Clears cookies, cache, favicons, history, and blocked counters.")
             .setPositiveButton("Clear") { _, _ ->
@@ -1642,7 +1757,7 @@ class MainActivity : AppCompatActivity() {
         if (dialogOpen || isFinishing) return@runOnUiThread
         dialogOpen = true
         val targetReg = FilterEngine.regDomain(u.host ?: "")
-        AlertDialog.Builder(this)
+        dialogBuilder()
             .setTitle("Open another site?")
             .setMessage("This click tried to open ${u.host}. Allow navigating there?")
             .setPositiveButton("Allow") { _, _ ->
@@ -1713,8 +1828,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.keyCode == KeyEvent.KEYCODE_MENU && e.action == KeyEvent.ACTION_DOWN) {
-            navRail.visibility = if (navRail.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-            if (navRail.visibility == View.VISIBLE) railHome.requestFocus()
+            toggleRail()
             return true
         }
         if (customView != null || currentScreen != Screen.BROWSE || !web.hasFocus()) {

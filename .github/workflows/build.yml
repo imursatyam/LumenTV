@@ -70,12 +70,19 @@ jobs:
           generate_release_notes: true
           files: PrismTV-*.apk
           body: |
-            ### Prism TV ${{ github.ref_name }} — Light Themes, Toolbar Shield & Full Settings
+            ### Prism TV ${{ github.ref_name }} — 3-Dot Browser Menu, Dialog Contrast & Bug Fixes
 
             > **Android 4.x or ultra-low-RAM TV?**
             > Use [**Prism TV v3.0.0 (`77 KB`)**](https://github.com/imursatyam/LumenTV/releases/tag/v3.0.0) instead.
 
-            #### What's New
-            - **Light (White) & Paper (Warm Light) Themes:** Material 3 Light support with semantic contrast tokens (`ptGood` / `ptWarn`), bringing total built-in themes to **7**.
-            - **Shield & Tabs Side-by-Side on Toolbar:** Live `Shield N` pill directly beside the `Tabs (N)` button next to the URL bar (long-press Shield to toggle quickly).
-            - **New Browser Settings:** Darken bright websites, Cursor speed (`Slow`/`Normal`/`Fast`), JavaScript toggle, Third-party cookies toggle, Block images (Data Saver), Confirm before downloading, Reset zoom, Paused sites manager, and Reset all settings.
+            #### What's Fixed & New
+            - **3-Dot Browser Menu (`⋮`) beside Star:** Quick popup with **New tab**, **New private tab**, **Find in page**, **Zoom in / out / reset** (moved out of Settings), **Desktop site**, **Darken bright sites**, **Downloads**, **History**, **Copy URL**, **Show/Hide sidebar**, and **Settings**.
+            - **Fixed Invisible Dialog Text on Light & Dark Themes:** Added explicit `PrismDialog.Light` / `PrismDialog.Dark` and `PrismPopup` styles so Search Engine, Theme, DNS, and confirmation dialogs are 100% readable across all 7 themes.
+            - **Stability & Focus Fixes:**
+              - Fixed `swSite` infinite toggle loop.
+              - Recreates a fresh `WebView` automatically after `onRenderProcessGone` OOM kills.
+              - Preserves your active screen & URL when switching themes.
+              - Stops auto-popping the soft keyboard on launch / New Tab.
+              - Preserves D-Pad focus in Downloads during active transfers (`notifyItemChanged`).
+              - Fixed `Clear cache` breaking favicon disk saving (`cacheDir/favicons`).
+              - Smart luminance check in **Darken bright sites** so already-dark sites stay dark.

@@ -8,6 +8,45 @@
     <color name="mute">#8E939E</color>
     <color name="accent">#F4F5F7</color>
 
+    <!-- Explicit Dialog Theme (Dark) — prevents black-on-black or invisible text -->
+    <style name="PrismDialog.Dark" parent="ThemeOverlay.Material3.Dark.AlertDialog">
+        <item name="colorSurface">#1A1D24</item>
+        <item name="colorOnSurface">#F4F5F7</item>
+        <item name="colorPrimary">#F4F5F7</item>
+        <item name="colorSecondary">#F4F5F7</item>
+        <item name="android:background">#1A1D24</item>
+        <item name="android:textColorPrimary">#F4F5F7</item>
+        <item name="android:textColorSecondary">#9CA3AF</item>
+        <item name="android:textColorAlertDialogListItem">#F4F5F7</item>
+        <item name="textColorAlertDialogListItem">#F4F5F7</item>
+        <item name="android:colorControlActivated">#F4F5F7</item>
+        <item name="colorControlNormal">#9CA3AF</item>
+    </style>
+
+    <!-- Explicit Dialog Theme (Light) — prevents black box hiding options -->
+    <style name="PrismDialog.Light" parent="ThemeOverlay.Material3.Light.AlertDialog">
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#111827</item>
+        <item name="colorPrimary">#111827</item>
+        <item name="colorSecondary">#111827</item>
+        <item name="android:background">#FFFFFF</item>
+        <item name="android:textColorPrimary">#111827</item>
+        <item name="android:textColorSecondary">#4B5563</item>
+        <item name="android:textColorAlertDialogListItem">#111827</item>
+        <item name="textColorAlertDialogListItem">#111827</item>
+        <item name="android:colorControlActivated">#111827</item>
+        <item name="colorControlNormal">#4B5563</item>
+    </style>
+
+    <!-- Explicit PopupMenu Styles -->
+    <style name="PrismPopup.Dark" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">#1A1D24</item>
+    </style>
+
+    <style name="PrismPopup.Light" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">#FFFFFF</item>
+    </style>
+
     <!-- Base Dark Theme: Carbon -->
     <style name="Theme.Prism" parent="Theme.Material3.Dark.NoActionBar">
         <item name="ptBg">#0E0F12</item>
@@ -21,11 +60,17 @@
         <item name="ptAccentInk">#0E0F12</item>
         <item name="ptGood">#4ADE80</item>
         <item name="ptWarn">#F87171</item>
+        <item name="colorOnSurface">#F4F5F7</item>
+        <item name="android:textColorPrimary">#F4F5F7</item>
+        <item name="android:textColorSecondary">#8A8F9B</item>
         <item name="android:windowBackground">?attr/ptBg</item>
         <item name="android:textColor">?attr/ptInk</item>
         <item name="colorPrimary">?attr/ptAccent</item>
         <item name="colorSurface">?attr/ptSurface</item>
         <item name="android:colorAccent">?attr/ptAccent</item>
+        <item name="alertDialogTheme">@style/PrismDialog.Dark</item>
+        <item name="dialogTheme">@style/PrismDialog.Dark</item>
+        <item name="popupMenuStyle">@style/PrismPopup.Dark</item>
         <item name="android:statusBarColor">?attr/ptRail</item>
         <item name="android:navigationBarColor">?attr/ptRail</item>
         <item name="android:windowContentOverlay">@null</item>
@@ -44,11 +89,17 @@
         <item name="ptAccentInk">#FFFFFF</item>
         <item name="ptGood">#15803D</item>
         <item name="ptWarn">#DC2626</item>
+        <item name="colorOnSurface">#111827</item>
+        <item name="android:textColorPrimary">#111827</item>
+        <item name="android:textColorSecondary">#6B7280</item>
         <item name="android:windowBackground">?attr/ptBg</item>
         <item name="android:textColor">?attr/ptInk</item>
         <item name="colorPrimary">?attr/ptAccent</item>
         <item name="colorSurface">?attr/ptSurface</item>
         <item name="android:colorAccent">?attr/ptAccent</item>
+        <item name="alertDialogTheme">@style/PrismDialog.Light</item>
+        <item name="dialogTheme">@style/PrismDialog.Light</item>
+        <item name="popupMenuStyle">@style/PrismPopup.Light</item>
         <item name="android:statusBarColor">?attr/ptRail</item>
         <item name="android:navigationBarColor">?attr/ptRail</item>
         <item name="android:windowContentOverlay">@null</item>
@@ -67,11 +118,17 @@
         <item name="ptAccentInk">#FAF7F2</item>
         <item name="ptGood">#15803D</item>
         <item name="ptWarn">#B91C1C</item>
+        <item name="colorOnSurface">#1F1B16</item>
+        <item name="android:textColorPrimary">#1F1B16</item>
+        <item name="android:textColorSecondary">#6E655A</item>
         <item name="android:windowBackground">?attr/ptBg</item>
         <item name="android:textColor">?attr/ptInk</item>
         <item name="colorPrimary">?attr/ptAccent</item>
         <item name="colorSurface">?attr/ptSurface</item>
         <item name="android:colorAccent">?attr/ptAccent</item>
+        <item name="alertDialogTheme">@style/PrismDialog.Light</item>
+        <item name="dialogTheme">@style/PrismDialog.Light</item>
+        <item name="popupMenuStyle">@style/PrismPopup.Light</item>
         <item name="android:statusBarColor">?attr/ptRail</item>
         <item name="android:navigationBarColor">?attr/ptRail</item>
         <item name="android:windowContentOverlay">@null</item>
