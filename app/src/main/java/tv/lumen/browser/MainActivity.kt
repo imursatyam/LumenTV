@@ -3,6 +3,7 @@ package tv.lumen.browser
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.DownloadManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -12,6 +13,7 @@ import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
@@ -27,9 +29,11 @@ import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
+import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -60,8 +64,14 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : Activity() {
     data class Bookmark(val name: String, val url: String, val color: String)
+    data class TabItem(var title: String, var url: String)
+    data class HistoryEntry(val title: String, val url: String, val time: String)
 
     companion object {
+        const val MAX_TABS = 6
+        const val MAX_HISTORY = 80
+        const val AUTO_UPDATE_MS = 7L * 24 * 60 * 60 * 1000
+
         val DNS = listOf(
             "Automatic" to "",
             "Off" to "off",
@@ -127,8 +137,7 @@ class MainActivity : Activity() {
                 "document.addEventListener('click',f,true);" +
                 "document.addEventListener('touchstart',f,true);" +
                 "document.addEventListener('mousedown',f,true);" +
-                "var origOpen=window.open;" +
-                "window.open=function(u,n,s){if(!u||u==='about:blank')return null;" +
+                "window.open=function(u){if(!u||u==='about:blank')return null;" +
                 "try{var t=unwrap(String(u));var ok=LumenGuard.allowOpen(t);if(ok){location.href=t;}}catch(x){}return null;};" +
                 "function killOverlays(){try{var vw=window.innerWidth||1280,vh=window.innerHeight||720;" +
                 "var els=document.querySelectorAll('div,a,section,span,aside');" +
@@ -138,7 +147,7 @@ class MainActivity : Activity() {
                 "var z=parseInt(st.zIndex,10)||0;if(z<50)continue;" +
                 "var r=el.getBoundingClientRect();if(r.width<vw*0.6||r.height<vh*0.55)continue;" +
                 "var op=parseFloat(st.opacity);var bg=st.backgroundColor||'';" +
-                "var trans=(bg==='transparent'||bg.indexOf('rgba(')===0&&bg.endsWith(', 0)'));" +
+                "var trans=(bg==='transparent'||(bg.indexOf('rgba(')===0&&bg.endsWith(', 0)')));" +
                 "var hasMedia=el.querySelector('video,input,textarea,form');" +
                 "if(hasMedia){el.__lOk=1;continue;}" +
                 "var txt=(el.innerText||'').trim();" +
@@ -156,8 +165,10 @@ class MainActivity : Activity() {
                 "if(document.documentElement)mo.observe(document.documentElement,{childList:true,subtree:true});}catch(x){}" +
                 "})();"
 
-        const val UA =
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        const val UA_DESKTOP =
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        const val UA_MOBILE =
+            "Mozilla/5.0 (Linux; Android 13; TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
 
         private val DNS_HOST_REGEX =
             Regex("^(?=.{1,253}\$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}\$")
@@ -174,12 +185,18 @@ class MainActivity : Activity() {
     private lateinit var backBtn: ImageButton
     private lateinit var forwardBtn: ImageButton
     private lateinit var reloadBtn: ImageButton
+    private lateinit var tabsBtn: Button
     private lateinit var shield: Button
+    private lateinit var findBar: View
+    private lateinit var findInput: EditText
+    private lateinit var findCount: TextView
     private lateinit var swAds: Switch
     private lateinit var swSite: Switch
     private lateinit var swCos: Switch
     private lateinit var swGuard: Switch
+    private lateinit var swDesktop: Switch
     private lateinit var stats: TextView
+    private lateinit var storageInfo: TextView
     private lateinit var chip: TextView
     private lateinit var clockText: TextView
     private lateinit var dateText: TextView
@@ -207,6 +224,9 @@ class MainActivity : Activity() {
     private val allowedSites = HashSet<String>()
     private val pausedSites = HashSet<String>()
     private val bookmarks = ArrayList<Bookmark>()
+    private val tabs = ArrayList<TabItem>()
+    private val history = ArrayList<HistoryEntry>()
+    private var activeTab = 0
 
     private var customView: View? = null
     private var customCb: WebChromeClient.CustomViewCallback? = null
@@ -230,6 +250,8 @@ class MainActivity : Activity() {
 
     private fun dp(i: Int) = (i * resources.displayMetrics.density).toInt()
     private fun adsOn() = prefs.getBoolean("ads", true)
+    private fun desktopMode() = prefs.getBoolean("desktop", true)
+    private fun activeUa() = if (desktopMode()) UA_DESKTOP else UA_MOBILE
     private fun isCurrentSitePaused(): Boolean {
         val reg = FilterEngine.regDomain(pageHost)
         return reg.isNotEmpty() && pausedSites.contains(reg)
@@ -251,12 +273,18 @@ class MainActivity : Activity() {
         backBtn = findViewById(R.id.back)
         forwardBtn = findViewById(R.id.forward)
         reloadBtn = findViewById(R.id.reload)
+        tabsBtn = findViewById(R.id.tabsBtn)
         shield = findViewById(R.id.shield)
+        findBar = findViewById(R.id.findBar)
+        findInput = findViewById(R.id.findInput)
+        findCount = findViewById(R.id.findCount)
         swAds = findViewById(R.id.swAds)
         swSite = findViewById(R.id.swSite)
         swCos = findViewById(R.id.swCos)
         swGuard = findViewById(R.id.swGuard)
+        swDesktop = findViewById(R.id.swDesktop)
         stats = findViewById(R.id.stats)
+        storageInfo = findViewById(R.id.storageInfo)
         chip = findViewById(R.id.chip)
         clockText = findViewById(R.id.clock)
         dateText = findViewById(R.id.dateText)
@@ -270,18 +298,34 @@ class MainActivity : Activity() {
         totalBlocked.set(prefs.getInt("total", 0))
         zoomPercent = prefs.getInt("zoom", 100).coerceIn(70, 180)
         prefs.getStringSet("pausedSites", emptySet())?.let { pausedSites.addAll(it) }
+        tabs.add(TabItem("Home", ""))
         loadBookmarks()
+        loadHistory()
+        cleanupTempFiles()
 
         setupWebView()
         BUILTIN.forEach { engine.addHost(it) }
         buildHomeTiles()
         setupSettings()
+        setupFindBar()
         setupBar()
         loadLists(false)
         updateClockAndGreeting()
         updateShield()
         updateNavButtons()
+        updateTabsBadge()
         showHome()
+    }
+
+    private fun cleanupTempFiles() {
+        Thread {
+            try {
+                filesDir.listFiles()?.forEach { f ->
+                    if (f.name.endsWith(".tmp")) f.delete()
+                }
+            } catch (_: Exception) {
+            }
+        }.start()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -289,16 +333,32 @@ class MainActivity : Activity() {
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            userAgentString = UA
+            userAgentString = activeUa()
             mediaPlaybackRequiresUserGesture = false
             setSupportMultipleWindows(true)
             javaScriptCanOpenWindowsAutomatically = false
             loadWithOverviewMode = true
             useWideViewPort = true
+            allowFileAccess = false
+            allowContentAccess = false
+            cacheMode = WebSettings.LOAD_DEFAULT
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             textZoom = zoomPercent
         }
         web.addJavascriptInterface(Guard(), "LumenGuard")
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
+
+        // File download handler using Android's system DownloadManager
+        web.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            confirmAndDownload(url, userAgent, contentDisposition, mimeType)
+        }
+
+        // Find-in-page match counter
+        web.setFindListener { activeMatchOrdinal, numberOfMatches, _ ->
+            runOnUiThread {
+                findCount.text = if (numberOfMatches == 0) "0/0" else "${activeMatchOrdinal + 1}/$numberOfMatches"
+            }
+        }
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
@@ -334,7 +394,10 @@ class MainActivity : Activity() {
                 v.evaluateJavascript(GUARD_JS, null)
                 progress.visibility = View.VISIBLE
                 reloadBtn.setImageResource(R.drawable.ic_stop)
-                if (url != null && !urlBar.hasFocus()) urlBar.setText(url)
+                if (url != null) {
+                    if (!urlBar.hasFocus()) urlBar.setText(url)
+                    tabs.getOrNull(activeTab)?.url = url
+                }
                 updateShield()
                 updateNavButtons()
             }
@@ -346,6 +409,14 @@ class MainActivity : Activity() {
                 v.evaluateJavascript(GUARD_JS, null)
                 if (adsOn() && !isCurrentSitePaused() && prefs.getBoolean("cos", true)) {
                     v.evaluateJavascript(engine.cosmeticJs(pageHost), null)
+                }
+                if (!url.isNullOrEmpty() && url.startsWith("http")) {
+                    val title = (v.title ?: "").trim().ifEmpty { Uri.parse(url).host ?: url }
+                    tabs.getOrNull(activeTab)?.let {
+                        it.title = title.take(28)
+                        it.url = url
+                    }
+                    recordHistory(title, url)
                 }
                 flushStats()
                 updateShield()
@@ -440,6 +511,44 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun confirmAndDownload(url: String, userAgent: String, contentDisposition: String, mimeType: String) {
+        val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
+        val host = Uri.parse(url).host ?: "website"
+        AlertDialog.Builder(this)
+            .setTitle("Download file?")
+            .setMessage("Save \"$fileName\" from $host to your Downloads folder?")
+            .setPositiveButton("Download") { _, _ ->
+                try {
+                    val req = DownloadManager.Request(Uri.parse(url)).apply {
+                        setTitle(fileName)
+                        setDescription("Downloading via Prism TV")
+                        setMimeType(mimeType)
+                        addRequestHeader("User-Agent", userAgent)
+                        CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
+                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                    }
+                    val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                    dm.enqueue(req)
+                    toast("Downloading $fileName…")
+                } catch (e: Exception) {
+                    toast("Download failed: ${e.message}")
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_MODERATE) {
+            try {
+                web.clearCache(false)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         web.onResume()
@@ -477,22 +586,25 @@ class MainActivity : Activity() {
         mainHandler.postDelayed(shieldRefreshRunnable, 350L)
     }
 
-    // ---------- Ad blocking (uBlock Origin filter lists) ----------
+    // ---------- Filter lists ----------
     private fun loadLists(forceDownload: Boolean) {
         Thread {
             try {
+                val lastTs = prefs.getLong("listsUpdatedTs", 0L)
+                val stale = System.currentTimeMillis() - lastTs > AUTO_UPDATE_MS
                 var ok = 0
                 var downloaded = 0
                 LISTS.forEachIndexed { i, u ->
                     val target = File(filesDir, "list$i.txt")
-                    if (forceDownload || !target.exists() || target.length() == 0L) {
+                    if (forceDownload || !target.exists() || target.length() == 0L || stale) {
                         downloaded++
                         val tmp = File(filesDir, "list$i.tmp")
                         try {
                             val c = (URL(u).openConnection() as HttpURLConnection).apply {
                                 connectTimeout = 15_000
                                 readTimeout = 60_000
-                                setRequestProperty("User-Agent", UA)
+                                instanceFollowRedirects = true
+                                setRequestProperty("User-Agent", UA_DESKTOP)
                             }
                             if (c.responseCode in 200..299) {
                                 c.inputStream.use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
@@ -514,7 +626,11 @@ class MainActivity : Activity() {
                 }
                 if (ok > 0) {
                     val nowStr = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date())
-                    prefs.edit().putString("listsUpdated", nowStr).putInt("listsOk", ok).apply()
+                    prefs.edit()
+                        .putString("listsUpdated", nowStr)
+                        .putLong("listsUpdatedTs", System.currentTimeMillis())
+                        .putInt("listsOk", ok)
+                        .apply()
                 }
                 val e = FilterEngine()
                 BUILTIN.forEach { e.addHost(it) }
@@ -534,11 +650,31 @@ class MainActivity : Activity() {
                             else "Updated $ok of ${LISTS.size} lists (${e.count()} rules)"
                         )
                     } else if (downloaded > 0 && ok == 0) {
-                        toast("Using built-in ad blocker (filter download unavailable).")
+                        toast("Using built-in shield (filter download unavailable).")
                     }
                 }
             } catch (ex: Exception) {
                 runOnUiThread { if (forceDownload) toast("Update failed: ${ex.message}") }
+            }
+        }.start()
+    }
+
+    private fun dirSize(dir: File?): Long {
+        if (dir == null || !dir.exists()) return 0L
+        var sum = 0L
+        dir.listFiles()?.forEach { f ->
+            sum += if (f.isDirectory) dirSize(f) else f.length()
+        }
+        return sum
+    }
+
+    private fun refreshStorageInfo() {
+        Thread {
+            val cacheBytes = dirSize(cacheDir)
+            val listBytes = dirSize(filesDir)
+            val fmt = { b: Long -> String.format(Locale.US, "%.1f MB", b / (1024f * 1024f)) }
+            runOnUiThread {
+                storageInfo.text = "Cache: ${fmt(cacheBytes)}  •  Filter lists: ${fmt(listBytes)}"
             }
         }.start()
     }
@@ -570,7 +706,133 @@ class MainActivity : Activity() {
         forwardBtn.alpha = if (onWeb && web.canGoForward()) 1f else 0.45f
     }
 
+    private fun updateTabsBadge() {
+        tabsBtn.text = tabs.size.toString()
+    }
+
     private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
+
+    // ---------- Tabs ----------
+    private fun showTabsDialog() {
+        if (panel.visibility == View.VISIBLE) closePanel()
+        val labels = tabs.mapIndexed { i, t ->
+            val mark = if (i == activeTab) "● " else "○ "
+            val label = t.title.ifEmpty { "Home" }
+            "$mark$label"
+        }.toMutableList()
+        val canAdd = tabs.size < MAX_TABS
+        if (canAdd) labels.add("+  New Tab")
+        AlertDialog.Builder(this)
+            .setTitle("Tabs (${tabs.size}/$MAX_TABS)")
+            .setItems(labels.toTypedArray()) { _, idx ->
+                if (canAdd && idx == tabs.size) {
+                    tabs.add(TabItem("Home", ""))
+                    activeTab = tabs.lastIndex
+                    updateTabsBadge()
+                    showHome()
+                } else {
+                    activeTab = idx
+                    val target = tabs[idx]
+                    updateTabsBadge()
+                    if (target.url.isEmpty()) showHome() else load(target.url)
+                }
+            }
+            .setNeutralButton(if (tabs.size > 1) "Close Current" else null) { _, _ ->
+                if (tabs.size > 1) {
+                    tabs.removeAt(activeTab)
+                    activeTab = activeTab.coerceAtMost(tabs.lastIndex)
+                    updateTabsBadge()
+                    val target = tabs[activeTab]
+                    if (target.url.isEmpty()) showHome() else load(target.url)
+                }
+            }
+            .setNegativeButton("Done", null)
+            .show()
+    }
+
+    // ---------- History ----------
+    private fun loadHistory() {
+        history.clear()
+        val raw = prefs.getString("history", null) ?: return
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                history.add(HistoryEntry(o.getString("t"), o.getString("u"), o.optString("d", "")))
+            }
+        } catch (_: Exception) {
+            history.clear()
+        }
+    }
+
+    private fun saveHistory() {
+        val arr = JSONArray()
+        history.forEach { h -> arr.put(JSONObject().put("t", h.title).put("u", h.url).put("d", h.time)) }
+        prefs.edit().putString("history", arr.toString()).apply()
+    }
+
+    private fun recordHistory(title: String, url: String) {
+        if (history.firstOrNull()?.url == url) return
+        val now = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date())
+        history.add(0, HistoryEntry(title.take(40), url, now))
+        while (history.size > MAX_HISTORY) history.removeAt(history.lastIndex)
+        saveHistory()
+    }
+
+    private fun showHistoryDialog() {
+        if (panel.visibility == View.VISIBLE) closePanel()
+        if (history.isEmpty()) {
+            toast("No browsing history yet")
+            return
+        }
+        val items = history.map { "${it.title}\n${it.time}  •  ${Uri.parse(it.url).host ?: it.url}" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("History (${history.size})")
+            .setItems(items) { _, idx -> load(history[idx].url) }
+            .setNeutralButton("Clear History") { _, _ ->
+                history.clear()
+                saveHistory()
+                web.clearHistory()
+                toast("History cleared")
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    // ---------- Find in Page ----------
+    private fun setupFindBar() {
+        findInput.setOnEditorActionListener { v, a, _ ->
+            if (a == EditorInfo.IME_ACTION_SEARCH || a == EditorInfo.IME_NULL) {
+                val q = v.text.toString()
+                if (q.isNotEmpty()) web.findAllAsync(q)
+                true
+            } else {
+                false
+            }
+        }
+        findViewById<Button>(R.id.findPrev).setOnClickListener { web.findNext(false) }
+        findViewById<Button>(R.id.findNext).setOnClickListener { web.findNext(true) }
+        findViewById<Button>(R.id.findClose).setOnClickListener { closeFindBar() }
+    }
+
+    private fun openFindBar() {
+        if (home.visibility == View.VISIBLE) {
+            toast("Open a web page first to search text")
+            return
+        }
+        if (panel.visibility == View.VISIBLE) closePanel()
+        findBar.visibility = View.VISIBLE
+        findCount.text = "0/0"
+        findInput.requestFocus()
+    }
+
+    private fun closeFindBar() {
+        findBar.visibility = View.GONE
+        web.clearMatches()
+        findInput.setText("")
+        findCount.text = "0/0"
+        web.requestFocus()
+    }
 
     // ---------- Redirect / popup guard ----------
     inner class Guard {
@@ -579,7 +841,6 @@ class MainActivity : Activity() {
             if (trusted == 1) {
                 lastTapHref = href
                 lastTapTime = SystemClock.uptimeMillis()
-                // Clicking a result on a search engine should always let the destination site open
                 val pageReg = FilterEngine.regDomain(pageHost)
                 if (pageReg in SEARCH_ENGINES && href.isNotEmpty()) {
                     val h = Uri.parse(href).host ?: ""
@@ -627,7 +888,7 @@ class MainActivity : Activity() {
         val targetReg = FilterEngine.regDomain(host)
         val pageReg = FilterEngine.regDomain(pageHost)
 
-        // 1. Always block known ad / popunder / redirect networks (even if user clicked an invisible overlay)
+        // 1. Always block known ad / popunder / redirect networks
         if (adsOn() && !isCurrentSitePaused() && targetReg != pageReg && engine.isBlockedHost(host)) {
             blockedPage.incrementAndGet()
             totalBlocked.incrementAndGet()
@@ -640,20 +901,20 @@ class MainActivity : Activity() {
 
         val now = SystemClock.uptimeMillis()
 
-        // 2. Always allow same-site navigation, explicitly allowed sites, or active user navigation window
+        // 2. Always allow same-site navigation, explicitly allowed sites, or active user nav window
         if (now < userNavUntil || pageReg.isEmpty() || targetReg == pageReg || allowedSites.contains(targetReg)) {
             return true
         }
 
         val recent = now - lastTapTime < 3500
 
-        // 3. On search engines, clicking a real search result should ALWAYS open the target website
+        // 3. On search engines, clicking a search result always opens the destination site
         if (pageReg in SEARCH_ENGINES && (recent || gesture)) {
             userNavUntil = now + 6000
             return true
         }
 
-        // 4. On any site, if the destination matches the real <a href> link the user clicked, allow it
+        // 4. Matching <a href> click
         val unwrappedTap = if (lastTapHref.isEmpty()) null else unwrapRedirect(Uri.parse(lastTapHref))
         val linkHost = unwrappedTap?.host ?: ""
         if (recent && linkHost.isNotEmpty() && FilterEngine.regDomain(linkHost) == targetReg) {
@@ -661,13 +922,13 @@ class MainActivity : Activity() {
             return true
         }
 
-        // 5. Suspicious click leading to a different unknown site (classic overlay / popunder hijack)
+        // 5. Suspicious click leading to an unrelated unknown site
         if (recent && gesture) {
             askUser(u)
             return false
         }
 
-        // 6. Unrequested background / timer auto-redirect to another site
+        // 6. Unrequested background auto-redirect
         blockedNote(u, false)
         return false
     }
@@ -732,10 +993,7 @@ class MainActivity : Activity() {
             return
         }
         val rawTitle = (web.title ?: "").trim()
-        val name = when {
-            rawTitle.isNotEmpty() -> rawTitle.take(20)
-            else -> Uri.parse(url).host?.removePrefix("www.") ?: "Site"
-        }
+        val name = if (rawTitle.isNotEmpty()) rawTitle.take(20) else (Uri.parse(url).host?.removePrefix("www.") ?: "Site")
         val color = TILE_COLORS[bookmarks.size % TILE_COLORS.size]
         bookmarks.add(Bookmark(name, url, color))
         saveBookmarks()
@@ -759,10 +1017,10 @@ class MainActivity : Activity() {
         tilesGrid.removeAllViews()
         val cols = 4
         val gap = dp(14)
-        val horizPadding = dp(64) // 32dp left + 32dp right on ScrollView
+        val horizPadding = dp(64)
         val availWidth = (resources.displayMetrics.widthPixels - horizPadding).coerceAtLeast(dp(600))
         val tileW = ((availWidth - gap * (cols - 1)) / cols).coerceAtLeast(dp(120))
-        val tileH = (tileW * 0.56f).toInt().coerceIn(dp(96), dp(146))
+        val tileH = (tileW * 0.54f).toInt().coerceIn(dp(92), dp(142))
 
         bookmarks.forEachIndexed { i, bm ->
             val col = i % cols
@@ -791,7 +1049,7 @@ class MainActivity : Activity() {
             }
             tile.addView(TextView(this).apply {
                 text = bm.name.take(1).uppercase(Locale.getDefault())
-                textSize = 48f
+                textSize = 46f
                 setTextColor(Color.parseColor("#44FFFFFF"))
                 setTypeface(null, Typeface.BOLD)
                 layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
@@ -844,9 +1102,9 @@ class MainActivity : Activity() {
         val base = try { Color.parseColor(hex) } catch (_: Exception) { Color.parseColor("#2E4368") }
         val dark = Color.argb(
             255,
-            (Color.red(base) * 0.62f).toInt(),
-            (Color.green(base) * 0.62f).toInt(),
-            (Color.blue(base) * 0.62f).toInt()
+            (Color.red(base) * 0.60f).toInt(),
+            (Color.green(base) * 0.60f).toInt(),
+            (Color.blue(base) * 0.60f).toInt()
         )
         fun card(strokeColor: Int, strokeDp: Float) = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
@@ -862,9 +1120,14 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
+        findBar.visibility = View.GONE
         home.visibility = View.VISIBLE
         web.visibility = View.GONE
         cursor.visibility = View.GONE
+        tabs.getOrNull(activeTab)?.let {
+            it.title = "Home"
+            it.url = ""
+        }
         updateClockAndGreeting()
         updateShield()
         updateNavButtons()
@@ -883,10 +1146,15 @@ class MainActivity : Activity() {
             !q.contains(" ") && q.contains(".") -> "https://$q"
             else -> "https://duckduckgo.com/?q=" + URLEncoder.encode(q, "UTF-8")
         }
+        findBar.visibility = View.GONE
         home.visibility = View.GONE
         web.visibility = View.VISIBLE
         userNavUntil = SystemClock.uptimeMillis() + 8000
         urlBar.setText(u)
+        tabs.getOrNull(activeTab)?.let {
+            it.url = u
+            it.title = Uri.parse(u).host?.removePrefix("www.") ?: u
+        }
         web.loadUrl(u)
         web.post {
             cx = (web.width / 2f).coerceAtLeast(10f)
@@ -908,6 +1176,7 @@ class MainActivity : Activity() {
             }
         }
         findViewById<ImageButton>(R.id.homeBtn).setOnClickListener { showHome() }
+        tabsBtn.setOnClickListener { showTabsDialog() }
         findViewById<ImageButton>(R.id.bookmarkBtn).setOnClickListener { addCurrentBookmark() }
         findViewById<ImageButton>(R.id.gear).setOnClickListener { openPanel() }
         shield.setOnClickListener { setAds(!adsOn()) }
@@ -948,7 +1217,7 @@ class MainActivity : Activity() {
                 setTextColor(getColor(R.color.ink))
                 background = resources.getDrawable(R.drawable.key_bg, theme)
                 setPadding(dp(16), 0, dp(16), 0)
-                layoutParams = RadioGroup.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(6) }
+                layoutParams = RadioGroup.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(6) }
                 isChecked = i == selectedDns
             })
         }
@@ -959,9 +1228,14 @@ class MainActivity : Activity() {
             custom.visibility = if (DNS[selectedDns].second == "custom") View.VISIBLE else View.GONE
         }
 
+        findViewById<Button>(R.id.openTabs).setOnClickListener { showTabsDialog() }
+        findViewById<Button>(R.id.openHistory).setOnClickListener { showHistoryDialog() }
+        findViewById<Button>(R.id.openFind).setOnClickListener { openFindBar() }
+
         swAds.isChecked = adsOn()
         swCos.isChecked = prefs.getBoolean("cos", true)
         swGuard.isChecked = prefs.getBoolean("guard", true)
+        swDesktop.isChecked = desktopMode()
 
         swAds.setOnCheckedChangeListener { _, on -> if (on != adsOn()) setAds(on) }
         swSite.setOnCheckedChangeListener { _, paused ->
@@ -974,6 +1248,12 @@ class MainActivity : Activity() {
         }
         swCos.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("cos", on).apply() }
         swGuard.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("guard", on).apply() }
+        swDesktop.setOnCheckedChangeListener { _, on ->
+            prefs.edit().putBoolean("desktop", on).apply()
+            web.settings.userAgentString = activeUa()
+            if (home.visibility != View.VISIBLE) web.reload()
+            toast(if (on) "Desktop site mode on" else "Mobile site mode on")
+        }
 
         updateZoomUi()
         findViewById<Button>(R.id.zoomOut).setOnClickListener { changeZoom(-10) }
@@ -984,6 +1264,13 @@ class MainActivity : Activity() {
             loadLists(true)
         }
         findViewById<Button>(R.id.apply).setOnClickListener { applyDns() }
+        findViewById<Button>(R.id.clearCacheBtn).setOnClickListener {
+            web.clearCache(true)
+            cacheDir.deleteRecursively()
+            cacheDir.mkdirs()
+            refreshStorageInfo()
+            toast("Cache cleared")
+        }
         findViewById<Button>(R.id.clearData).setOnClickListener { clearBrowsingData() }
         findViewById<Button>(R.id.resetBookmarks).setOnClickListener {
             bookmarks.clear()
@@ -995,7 +1282,7 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.close).setOnClickListener { closePanel() }
         panelScrim.setOnClickListener { closePanel() }
 
-        grant.text = "To let Lumen change system Private DNS, run once via ADB:\n" +
+        grant.text = "To let Prism TV change system Private DNS, run once via ADB:\n" +
             "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
     }
 
@@ -1020,9 +1307,14 @@ class MainActivity : Activity() {
                 WebStorage.getInstance().deleteAllData()
                 web.clearCache(true)
                 web.clearHistory()
+                cacheDir.deleteRecursively()
+                cacheDir.mkdirs()
+                history.clear()
+                saveHistory()
                 totalBlocked.set(0)
                 blockedPage.set(0)
                 prefs.edit().putInt("total", 0).putInt("redir", 0).apply()
+                refreshStorageInfo()
                 updateShield()
                 updateNavButtons()
                 toast("Browsing data cleared")
@@ -1094,6 +1386,7 @@ class MainActivity : Activity() {
         } else {
             swSite.visibility = View.GONE
         }
+        refreshStorageInfo()
         updateShield()
         mainContainer.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         panelScrim.visibility = View.VISIBLE
@@ -1115,7 +1408,6 @@ class MainActivity : Activity() {
 
     // ---------- Remote control ----------
     private fun moveCursor() {
-        // cursor.xml arrow tip is at (0,0), so translation matches exact tap coordinates
         cursor.translationX = cx
         cursor.translationY = cy
     }
@@ -1182,6 +1474,7 @@ class MainActivity : Activity() {
         when {
             customView != null -> web.webChromeClient?.onHideCustomView()
             panel.visibility == View.VISIBLE -> closePanel()
+            findBar.visibility == View.VISIBLE -> closeFindBar()
             home.visibility != View.VISIBLE && web.canGoBack() -> web.goBack()
             home.visibility != View.VISIBLE -> showHome()
             else -> super.onBackPressed()

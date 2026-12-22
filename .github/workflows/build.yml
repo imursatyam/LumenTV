@@ -1,11 +1,15 @@
-name: Build APK
+name: Build & Release APK
 
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -38,15 +42,41 @@ jobs:
       - name: Build release APK
         run: gradle assembleRelease --no-daemon --stacktrace
 
-      - name: Report APK size
+      - name: Prepare release asset & report size
         run: |
-          ls -lh app/build/outputs/apk/release/
+          APK_SRC="app/build/outputs/apk/release/app-release.apk"
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            cp "$APK_SRC" "PrismTV-${TAG}.apk"
+          else
+            cp "$APK_SRC" "PrismTV-latest.apk"
+          fi
+          ls -lh PrismTV-*.apk
           echo "### Built APK Size" >> "$GITHUB_STEP_SUMMARY"
-          ls -lh app/build/outputs/apk/release/*.apk >> "$GITHUB_STEP_SUMMARY"
+          ls -lh PrismTV-*.apk >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lumen-tv-apk
-          path: app/build/outputs/apk/release/*.apk
+          name: prism-tv-apk
+          path: PrismTV-*.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Prism TV ${{ github.ref_name }}"
+          generate_release_notes: true
+          files: PrismTV-*.apk
+          body: |
+            ### Prism TV ${{ github.ref_name }}
+
+            Ultra-lightweight Android TV browser with built-in ad & popunder blocking, Private DNS, native tabs, browsing history, find-in-page, DownloadManager support, and a redesigned Obsidian & Warm Amber TV UI.
+
+            #### Highlights
+            - **Renamed to Prism TV** with a brand-new geometric prism app icon and `320×180dp` Android TV Leanback banner.
+            - **Cache, storage & downloads:** Live cache/list size readout, separate Clear Cache button, automatic temp-file cleanup, `onTrimMemory()` handling, and system `DownloadManager` integration with filename confirmation.
+            - **Native browser features:** Lightweight Tabs switcher (up to 6 tabs), persistent History dialog, Find in Page bar with match counter, and Desktop/Mobile user-agent toggle.
+            - **Smarter ad & redirect shield:** Blocks popunder/overlay ad networks and unwraps search-engine links so legitimate results open cleanly.
+            - **Seamless upgrade:** Keeps package ID `tv.lumen.browser` so existing Lumen TV installs upgrade directly.

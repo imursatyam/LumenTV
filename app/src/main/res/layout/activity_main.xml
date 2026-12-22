@@ -16,17 +16,17 @@
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="20dp"
-            android:layout_marginRight="20dp"
-            android:layout_marginTop="12dp"
-            android:layout_marginBottom="8dp"
+            android:layout_marginLeft="18dp"
+            android:layout_marginRight="18dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="6dp"
             android:background="@drawable/bg_bar"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingLeft="10dp"
-            android:paddingRight="10dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp">
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp">
 
             <ImageButton
                 android:id="@+id/back"
@@ -59,29 +59,44 @@
             <EditText
                 android:id="@+id/url"
                 android:layout_width="0dp"
-                android:layout_height="46dp"
+                android:layout_height="44dp"
                 android:layout_marginRight="8dp"
                 android:layout_weight="1"
                 android:background="@drawable/url_bg"
                 android:hint="Search or enter website URL"
                 android:imeOptions="actionGo"
                 android:inputType="textUri"
-                android:paddingLeft="18dp"
-                android:paddingRight="18dp"
+                android:paddingLeft="16dp"
+                android:paddingRight="16dp"
                 android:singleLine="true"
                 android:textColor="@color/ink"
                 android:textColorHint="@color/mute"
-                android:textSize="15sp" />
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/tabsBtn"
+                android:layout_width="46dp"
+                android:layout_height="44dp"
+                android:layout_marginRight="8dp"
+                android:background="@drawable/key_bg"
+                android:minWidth="0dp"
+                android:singleLine="true"
+                android:stateListAnimator="@null"
+                android:text="1"
+                android:textAllCaps="false"
+                android:textColor="@color/ink"
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
             <Button
                 android:id="@+id/shield"
-                android:layout_width="112dp"
-                android:layout_height="46dp"
+                android:layout_width="106dp"
+                android:layout_height="44dp"
                 android:layout_marginRight="8dp"
                 android:background="@drawable/shield_on_bg"
                 android:minWidth="0dp"
-                android:paddingLeft="10dp"
-                android:paddingRight="10dp"
+                android:paddingLeft="8dp"
+                android:paddingRight="8dp"
                 android:singleLine="true"
                 android:stateListAnimator="@null"
                 android:text="Shield · 0"
@@ -101,7 +116,7 @@
                 android:id="@+id/gear"
                 style="@style/BarIcon"
                 android:layout_marginRight="0dp"
-                android:contentDescription="Settings"
+                android:contentDescription="Menu &amp; Settings"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_settings" />
         </LinearLayout>
@@ -118,6 +133,72 @@
             android:progressTint="@color/accent"
             android:visibility="invisible" />
 
+        <!-- Find in Page Floating Bar -->
+        <LinearLayout
+            android:id="@+id/findBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="20dp"
+            android:layout_marginRight="20dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/bg_bar"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="12dp"
+            android:paddingRight="10dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:visibility="gone">
+
+            <EditText
+                android:id="@+id/findInput"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_marginRight="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/url_bg"
+                android:hint="Find text on this page..."
+                android:imeOptions="actionSearch"
+                android:inputType="text"
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp"
+                android:singleLine="true"
+                android:textColor="@color/ink"
+                android:textColorHint="@color/mute"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/findCount"
+                android:layout_width="64dp"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="0/0"
+                android:textColor="@color/mute"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/findPrev"
+                style="@style/Key"
+                android:layout_width="44dp"
+                android:layout_height="40dp"
+                android:text="▲" />
+
+            <Button
+                android:id="@+id/findNext"
+                style="@style/Key"
+                android:layout_width="44dp"
+                android:layout_height="40dp"
+                android:text="▼" />
+
+            <Button
+                android:id="@+id/findClose"
+                style="@style/Key"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginRight="0dp"
+                android:text="Close" />
+        </LinearLayout>
+
         <!-- Content Area -->
         <FrameLayout
             android:layout_width="match_parent"
@@ -131,7 +212,7 @@
                 android:focusable="true"
                 android:visibility="gone" />
 
-            <!-- Redesigned Responsive TV Home -->
+            <!-- Responsive TV Home -->
             <ScrollView
                 android:id="@+id/home"
                 android:layout_width="match_parent"
@@ -140,8 +221,8 @@
                 android:clipToPadding="false"
                 android:paddingLeft="32dp"
                 android:paddingRight="32dp"
-                android:paddingTop="18dp"
-                android:paddingBottom="28dp">
+                android:paddingTop="14dp"
+                android:paddingBottom="24dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -161,27 +242,36 @@
                             android:orientation="vertical">
 
                             <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:letterSpacing="0.18"
+                                android:text="PRISM TV"
+                                android:textColor="@color/accent"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <TextView
                                 android:id="@+id/greet"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:letterSpacing="-0.02"
                                 android:text="Good evening"
                                 android:textColor="@color/ink"
-                                android:textSize="34sp"
+                                android:textSize="32sp"
                                 android:textStyle="bold" />
 
                             <TextView
                                 android:id="@+id/chip"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
+                                android:layout_marginTop="6dp"
                                 android:background="@drawable/chip_bg"
                                 android:paddingLeft="14dp"
                                 android:paddingRight="14dp"
-                                android:paddingTop="6dp"
-                                android:paddingBottom="6dp"
+                                android:paddingTop="5dp"
+                                android:paddingBottom="5dp"
                                 android:textColor="@color/ink"
-                                android:textSize="13sp" />
+                                android:textSize="12sp" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -203,19 +293,19 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:textColor="@color/mute"
-                                android:textSize="13sp" />
+                                android:textSize="12sp" />
                         </LinearLayout>
                     </LinearLayout>
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="24dp"
-                        android:layout_marginBottom="12dp"
+                        android:layout_marginTop="22dp"
+                        android:layout_marginBottom="10dp"
                         android:letterSpacing="0.12"
                         android:text="QUICK ACCESS"
                         android:textColor="@color/mute"
-                        android:textSize="12sp"
+                        android:textSize="11sp"
                         android:textStyle="bold" />
 
                     <GridLayout
@@ -227,8 +317,8 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:text="Tip: On web pages, move the cursor to the top edge and press Up to return to the address bar. Long-press OK on a tile to remove it."
+                        android:layout_marginTop="12dp"
+                        android:text="Tip: Push Up at the top edge of any page to focus the address bar • Long-press OK on a tile to remove it."
                         android:textColor="@color/mute"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -254,7 +344,7 @@
         android:focusable="false"
         android:visibility="gone" />
 
-    <!-- Modern Settings Drawer -->
+    <!-- Native Browser Menu & Settings Drawer -->
     <ScrollView
         android:id="@+id/panel"
         android:layout_width="420dp"
@@ -276,14 +366,27 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <TextView
+                <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Settings"
-                    android:textColor="@color/ink"
-                    android:textSize="26sp"
-                    android:textStyle="bold" />
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Prism TV"
+                        android:textColor="@color/ink"
+                        android:textSize="24sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="v3.0.0 • Menu &amp; Settings"
+                        android:textColor="@color/mute"
+                        android:textSize="12sp" />
+                </LinearLayout>
 
                 <Button
                     android:id="@+id/close"
@@ -292,6 +395,41 @@
                     android:layout_height="wrap_content"
                     android:layout_marginRight="0dp"
                     android:text="Done" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/SectionTitle"
+                android:text="Browser Tools" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/openTabs"
+                    style="@style/Key"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Tabs" />
+
+                <Button
+                    android:id="@+id/openHistory"
+                    style="@style/Key"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="History" />
+
+                <Button
+                    android:id="@+id/openFind"
+                    style="@style/Key"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginRight="0dp"
+                    android:layout_weight="1"
+                    android:text="Find" />
             </LinearLayout>
 
             <TextView
@@ -317,7 +455,12 @@
             <Switch
                 android:id="@+id/swGuard"
                 style="@style/PanelSwitch"
-                android:text="Redirect and popup guard" />
+                android:text="Redirect and overlay guard" />
+
+            <Switch
+                android:id="@+id/swDesktop"
+                style="@style/PanelSwitch"
+                android:text="Desktop site mode" />
 
             <TextView
                 android:id="@+id/stats"
@@ -432,7 +575,25 @@
 
             <TextView
                 style="@style/SectionTitle"
-                android:text="Data &amp; Bookmarks" />
+                android:text="Storage &amp; Data" />
+
+            <TextView
+                android:id="@+id/storageInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="Storage used: calculating..."
+                android:textColor="@color/mute"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/clearCacheBtn"
+                style="@style/Key"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginRight="0dp"
+                android:layout_marginBottom="8dp"
+                android:text="Clear cache only" />
 
             <Button
                 android:id="@+id/clearData"

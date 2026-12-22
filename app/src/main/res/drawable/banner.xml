@@ -1,17 +1,32 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="320dp" android:height="180dp"
     android:viewportWidth="320" android:viewportHeight="180">
-    <path android:fillColor="#0B101D" android:pathData="M0,0 H320 V180 H0 Z" />
-    <path android:fillColor="#26FFB84D" android:pathData="M42,-10 A95,95 0 1,0 42,180 A95,95 0 1,0 42,-10 Z" />
-    <path android:fillColor="#1E4F7CFF" android:pathData="M280,10 A90,90 0 1,0 280,190 A90,90 0 1,0 280,10 Z" />
-    <!-- Emblem -->
-    <path android:fillColor="#1A243B" android:strokeColor="#FFB84D" android:strokeWidth="3"
-        android:pathData="M78,52 H122 A14,14 0 0,1 136,66 V114 A14,14 0 0,1 122,128 H78 A14,14 0 0,1 64,114 V66 A14,14 0 0,1 78,52 Z" />
-    <path android:fillColor="#FFB84D" android:pathData="M82,66 H94 V104 H118 V114 H82 Z" />
-    <path android:fillColor="#FFE0A3" android:pathData="M106,66 H118 V78 H106 Z" />
-    <!-- Geometric wordmark bars / dots -->
-    <path android:fillColor="#F4F6FC" android:pathData="M158,68 H168 V106 H188 V114 H158 Z" />
-    <path android:fillColor="#F4F6FC" android:pathData="M196,82 H205 V103 A4,4 0 0,0 213,103 V82 H222 V114 H213 V110 A10,10 0 0,1 196,104 Z" />
-    <path android:fillColor="#F4F6FC" android:pathData="M232,82 H241 V114 H232 Z M232,70 H241 V78 H232 Z" />
-    <path android:fillColor="#FFB84D" android:pathData="M250,82 H259 V114 H250 Z M250,70 H259 V78 H250 Z" />
+    <!-- Deep obsidian backdrop -->
+    <path android:fillColor="#090D18" android:pathData="M0,0 H320 V180 H0 Z" />
+    <!-- Ambient radial glows -->
+    <path android:fillColor="#28FFB84D" android:pathData="M62,10 A88,88 0 1,0 62,186 A88,88 0 1,0 62,10 Z" />
+    <path android:fillColor="#244F8CFF" android:pathData="M268,-10 A96,96 0 1,0 268,182 A96,96 0 1,0 268,-10 Z" />
+    <!-- Emblem card -->
+    <path android:fillColor="#141C30" android:strokeColor="#44FFB84D" android:strokeWidth="2"
+        android:pathData="M52,50 H112 A16,16 0 0,1 128,66 V114 A16,16 0 0,1 112,130 H52 A16,16 0 0,1 36,114 V66 A16,16 0 0,1 52,50 Z" />
+    <!-- Prism mark -->
+    <path android:fillColor="#FFB84D" android:pathData="M82,62 L58,112 L82,102 Z" />
+    <path android:fillColor="#FF7A59" android:pathData="M82,62 L106,112 L82,102 Z" />
+    <path android:fillColor="#6C8CFF" android:pathData="M58,112 L82,102 L106,112 Z" />
+    <path android:fillColor="#FFE8B6" android:pathData="M82,70 L70,96 L82,91 Z" />
+    <!-- Crisp geometric wordmark: PRISM -->
+    <!-- P -->
+    <path android:fillColor="#F4F6FC" android:pathData="M148,70 H164 A9,9 0 0,1 164,88 H155 V106 H148 Z M155,77 V81 H163 A2,2 0 0,0 163,77 Z" />
+    <!-- R -->
+    <path android:fillColor="#F4F6FC" android:pathData="M179,70 H195 A9,9 0 0,1 196,87 L204,106 H196 L189,88 H186 V106 H179 Z M186,77 V81 H194 A2,2 0 0,0 194,77 Z" />
+    <!-- I -->
+    <path android:fillColor="#F4F6FC" android:pathData="M212,70 H219 V106 H212 Z" />
+    <!-- S -->
+    <path android:fillColor="#F4F6FC" android:pathData="M249,77 H237 A3,3 0 0,0 237,83 H243 A10,10 0 0,1 243,106 H229 V99 H242 A3,3 0 0,0 242,90 H236 A10,10 0 0,1 236,70 H249 Z" />
+    <!-- M -->
+    <path android:fillColor="#F4F6FC" android:pathData="M261,70 H268 L276,88 L284,70 H291 V106 H284 V84 L276,100 L268,84 V106 H261 Z" />
+    <!-- Accent bar below wordmark -->
+    <path android:fillColor="#FFB84D" android:pathData="M148,116 H204 V120 H148 Z" />
+    <path android:fillColor="#6C8CFF" android:pathData="M210,116 H244 V120 H210 Z" />
+    <path android:fillColor="#3DD68C" android:pathData="M250,116 H266 V120 H250 Z" />
 </vector>

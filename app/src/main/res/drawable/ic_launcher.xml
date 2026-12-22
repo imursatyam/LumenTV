@@ -1,8 +1,17 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#0E1424" android:pathData="M0,0 H108 V108 H0 Z" />
-    <path android:fillColor="#22FFB84D" android:pathData="M54,14 A40,40 0 1,0 54,94 A40,40 0 1,0 54,14 Z" />
-    <path android:fillColor="#FFB84D" android:pathData="M34,26 H46 V70 H76 V82 H34 Z" />
-    <path android:fillColor="#FFE0A3" android:pathData="M62,26 H76 V40 H62 Z" />
+    <!-- Background -->
+    <path android:fillColor="#0B1020" android:pathData="M0,0 H108 V108 H0 Z" />
+    <!-- Ambient glows -->
+    <path android:fillColor="#26FFB84D" android:pathData="M34,26 A34,34 0 1,0 34,94 A34,34 0 1,0 34,26 Z" />
+    <path android:fillColor="#224F8CFF" android:pathData="M78,18 A32,32 0 1,0 78,82 A32,32 0 1,0 78,18 Z" />
+    <!-- Prism triangle facets -->
+    <path android:fillColor="#FFB84D" android:pathData="M54,18 L24,78 L54,66 Z" />
+    <path android:fillColor="#FF7A59" android:pathData="M54,18 L84,78 L54,66 Z" />
+    <path android:fillColor="#6C8CFF" android:pathData="M24,78 L54,66 L84,78 Z" />
+    <!-- Inner highlight ridge -->
+    <path android:fillColor="#FFE8B6" android:pathData="M54,28 L39,60 L54,54 Z" />
+    <!-- Subtle refracted beam -->
+    <path android:fillColor="#994DE1FF" android:pathData="M70,50 L96,42 L96,48 L72,56 Z" />
 </vector>
