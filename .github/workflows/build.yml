@@ -70,13 +70,18 @@ jobs:
           generate_release_notes: true
           files: PrismTV-*.apk
           body: |
-            ### Prism TV ${{ github.ref_name }}
+            ### Prism TV ${{ github.ref_name }} — Nuvio-Inspired OLED Overhaul
 
-            Ultra-lightweight Android TV browser with built-in ad & popunder blocking, Private DNS, native tabs, browsing history, find-in-page, DownloadManager support, and a redesigned Obsidian & Warm Amber TV UI.
+            A complete UI and feature rebuild powered by **AndroidX, Material Design 3, RecyclerView, and OkHttp**.
 
-            #### Highlights
-            - **Renamed to Prism TV** with a brand-new geometric prism app icon and `320×180dp` Android TV Leanback banner.
-            - **Cache, storage & downloads:** Live cache/list size readout, separate Clear Cache button, automatic temp-file cleanup, `onTrimMemory()` handling, and system `DownloadManager` integration with filename confirmation.
-            - **Native browser features:** Lightweight Tabs switcher (up to 6 tabs), persistent History dialog, Find in Page bar with match counter, and Desktop/Mobile user-agent toggle.
-            - **Smarter ad & redirect shield:** Blocks popunder/overlay ad networks and unwraps search-engine links so legitimate results open cleanly.
-            - **Seamless upgrade:** Keeps package ID `tv.lumen.browser` so existing Lumen TV installs upgrade directly.
+            > **Very old or ultra-low-RAM TV?**
+            > Use the previous ultra-lightweight release [**Prism TV v3.0.0 (`77 KB`)**](https://github.com/imursatyam/LumenTV/releases/tag/v3.0.0) instead.
+
+            #### What's New
+            - **Nuvio-inspired OLED UI:** Sleek left capsule navigation rail (`Home`, `Browse`, `Tabs`, `Downloads`, `History`, `Shield`, `Settings`), distinct focus vs. active highlights, hero search bar, and smooth focus-scale animations.
+            - **Real In-App Downloads Manager:** Live progress bars, transfer speed (`MB/s`), downloaded / total size, **Cancel / Retry / Delete**, direct **Paste File URL** box, and `FileProvider` **Open** (APKs, MP4s, PDFs, ZIPs).
+            - **Real Website Favicons:** Cached locally for Quick Access, Tabs, and History cards.
+            - **Visual Tabs & Private Mode:** Full-screen card grid (up to 8 tabs), Private/Incognito tabs, and Restore tabs on startup.
+            - **Search Engine Picker & Voice Search:** DuckDuckGo, Google, Brave Search, Bing, or Startpage + mic button.
+            - **Shield Dashboard:** Live blocked-domain log for the current page, per-site Shield pause, and anti-overlay/popunder protection.
+            - **History, Find & Updates:** Searchable History screen, Find in Page bar, Desktop/Mobile toggle, Auto-hide left rail, Zoom (`70%–180%`), storage breakdown, and built-in GitHub Releases update checker.

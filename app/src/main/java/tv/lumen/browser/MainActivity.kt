@@ -2,24 +2,20 @@ package tv.lumen.browser
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.AlertDialog
-import android.app.DownloadManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Bundle
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.os.SystemClock
 import android.provider.Settings
-import android.view.Gravity
+import android.speech.RecognizerIntent
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -29,7 +25,6 @@ import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
-import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -39,40 +34,52 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.GridLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Collections
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-class MainActivity : Activity() {
-    data class Bookmark(val name: String, val url: String, val color: String)
-    data class TabItem(var title: String, var url: String)
-    data class HistoryEntry(val title: String, val url: String, val time: String)
+class MainActivity : AppCompatActivity() {
+
+    enum class Screen { HOME, BROWSE, TABS, DOWNLOADS, HISTORY, SHIELD, SETTINGS }
 
     companion object {
-        const val MAX_TABS = 6
-        const val MAX_HISTORY = 80
+        const val APP_VERSION = "4.0.0"
+        const val MAX_TABS = 8
+        const val MAX_HISTORY = 120
         const val AUTO_UPDATE_MS = 7L * 24 * 60 * 60 * 1000
 
-        val DNS = listOf(
+        val SEARCH_PRESETS = listOf(
+            SearchEnginePreset("DuckDuckGo", "https://duckduckgo.com/?q="),
+            SearchEnginePreset("Google", "https://www.google.com/search?q="),
+            SearchEnginePreset("Brave Search", "https://search.brave.com/search?q="),
+            SearchEnginePreset("Bing", "https://www.bing.com/search?q="),
+            SearchEnginePreset("Startpage", "https://www.startpage.com/sp/search?query=")
+        )
+
+        val DNS_PRESETS = listOf(
             "Automatic" to "",
             "Off" to "off",
             "AdGuard (blocks ads)" to "dns.adguard-dns.com",
@@ -81,30 +88,30 @@ class MainActivity : Activity() {
             "Quad9 (blocks malware)" to "dns.quad9.net",
             "Custom" to "custom"
         )
+
         val DEFAULT_SITES = listOf(
-            Bookmark("YouTube", "https://www.youtube.com", "#B8253E"),
-            Bookmark("Twitch", "https://www.twitch.tv", "#6344D4"),
-            Bookmark("Wikipedia", "https://en.wikipedia.org", "#2E4368"),
-            Bookmark("Reddit", "https://www.reddit.com", "#D45C1C"),
-            Bookmark("Hacker News", "https://news.ycombinator.com", "#C97E1A"),
-            Bookmark("Weather", "https://wttr.in", "#1A7FA3"),
-            Bookmark("Archive", "https://archive.org", "#237C5B"),
-            Bookmark("DuckDuckGo", "https://duckduckgo.com", "#C94A29")
+            Bookmark("YouTube", "https://www.youtube.com"),
+            Bookmark("Twitch", "https://www.twitch.tv"),
+            Bookmark("Wikipedia", "https://en.wikipedia.org"),
+            Bookmark("Reddit", "https://www.reddit.com"),
+            Bookmark("Hacker News", "https://news.ycombinator.com"),
+            Bookmark("GitHub", "https://github.com"),
+            Bookmark("Archive", "https://archive.org"),
+            Bookmark("DuckDuckGo", "https://duckduckgo.com")
         )
-        val TILE_COLORS = listOf(
-            "#B8253E", "#6344D4", "#2E4368", "#D45C1C",
-            "#C97E1A", "#1A7FA3", "#237C5B", "#C94A29"
-        )
+
         val LISTS = listOf(
             "https://ublockorigin.github.io/uAssets/filters/filters.txt",
             "https://easylist.to/easylist/easylist.txt",
             "https://easylist.to/easylist/easyprivacy.txt",
             "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext"
         )
+
         val SEARCH_ENGINES = setOf(
             "duckduckgo.com", "google.com", "bing.com", "brave.com", "startpage.com",
             "ecosia.org", "yahoo.com", "yandex.com", "kagi.com", "qwant.com"
         )
+
         val BUILTIN = (
             "doubleclick.net googlesyndication.com googleadservices.com adservice.google.com " +
                 "pagead2.googlesyndication.com google-analytics.com adnxs.com taboola.com outbrain.com criteo.com " +
@@ -174,49 +181,95 @@ class MainActivity : Activity() {
             Regex("^(?=.{1,253}\$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,63}\$")
     }
 
-    private lateinit var root: FrameLayout
-    private lateinit var mainContainer: LinearLayout
+    private val prefs by lazy { getSharedPreferences("prism", Context.MODE_PRIVATE) }
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val httpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .build()
+    }
+
+    private lateinit var favicons: FaviconCache
+    private lateinit var downloader: DownloadEngine
+
+    // Views — Rail
+    private lateinit var navRail: LinearLayout
+    private lateinit var railHome: View
+    private lateinit var railBrowse: View
+    private lateinit var railTabs: View
+    private lateinit var railDownloads: View
+    private lateinit var railHistory: View
+    private lateinit var railShield: View
+    private lateinit var railSettings: View
+    private lateinit var railTabsBadge: TextView
+    private lateinit var railDlBadge: TextView
+    private lateinit var railShieldBadge: TextView
+
+    // Views — Screens
+    private lateinit var browseContainer: View
+    private lateinit var screenHome: View
+    private lateinit var screenTabs: View
+    private lateinit var screenDownloads: View
+    private lateinit var screenHistory: View
+    private lateinit var screenShield: View
+    private lateinit var screenSettings: View
+
+    // Views — Browse
     private lateinit var web: WebView
-    private lateinit var home: View
-    private lateinit var panel: View
-    private lateinit var panelScrim: View
     private lateinit var cursor: View
     private lateinit var urlBar: EditText
     private lateinit var backBtn: ImageButton
     private lateinit var forwardBtn: ImageButton
     private lateinit var reloadBtn: ImageButton
-    private lateinit var tabsBtn: Button
-    private lateinit var shield: Button
+    private lateinit var progress: ProgressBar
     private lateinit var findBar: View
     private lateinit var findInput: EditText
     private lateinit var findCount: TextView
+
+    // Views — Home
+    private lateinit var homeGreet: TextView
+    private lateinit var homeStatusChip: TextView
+    private lateinit var homeClock: TextView
+    private lateinit var homeDate: TextView
+    private lateinit var homeSearch: EditText
+    private lateinit var homeUpdateBanner: TextView
+
+    // Views — Lists & Adapters
+    private lateinit var bookmarksAdapter: BookmarksAdapter
+    private lateinit var tabsAdapter: TabsAdapter
+    private lateinit var downloadsAdapter: DownloadsAdapter
+    private lateinit var historyAdapter: HistoryAdapter
+    private lateinit var dlEmptyText: TextView
+    private lateinit var histEmptyText: TextView
+    private lateinit var dlUrlInput: EditText
+    private lateinit var histSearch: EditText
+
+    // Views — Shield & Settings
+    private lateinit var shieldSummary: TextView
+    private lateinit var blockedLogText: TextView
     private lateinit var swAds: Switch
     private lateinit var swSite: Switch
     private lateinit var swCos: Switch
     private lateinit var swGuard: Switch
     private lateinit var swDesktop: Switch
-    private lateinit var stats: TextView
-    private lateinit var storageInfo: TextView
-    private lateinit var chip: TextView
-    private lateinit var clockText: TextView
-    private lateinit var dateText: TextView
-    private lateinit var dnsState: TextView
-    private lateinit var custom: EditText
-    private lateinit var grant: TextView
-    private lateinit var progress: ProgressBar
+    private lateinit var swAutoHide: Switch
+    private lateinit var swRestoreTabs: Switch
+    private lateinit var pickSearchBtn: Button
     private lateinit var zoomLabel: TextView
-    private lateinit var tilesGrid: GridLayout
+    private lateinit var dnsStateText: TextView
+    private lateinit var dnsGrantHint: TextView
+    private lateinit var storageInfo: TextView
 
-    private val prefs by lazy { getSharedPreferences("lumen", Context.MODE_PRIVATE) }
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private var uiRefreshPending = false
-    private var clockTicking = false
-    private var isLoading = false
-
+    // State
+    private var currentScreen = Screen.HOME
     @Volatile private var engine = FilterEngine()
     @Volatile private var pageHost = ""
     private val blockedPage = AtomicInteger(0)
     private val totalBlocked = AtomicInteger(0)
+    private val blockedDomainsPage = Collections.synchronizedSet(LinkedHashSet<String>())
+
     @Volatile private var lastTapHref = ""
     @Volatile private var lastTapTime = 0L
     @Volatile private var userNavUntil = 0L
@@ -226,15 +279,26 @@ class MainActivity : Activity() {
     private val bookmarks = ArrayList<Bookmark>()
     private val tabs = ArrayList<TabItem>()
     private val history = ArrayList<HistoryEntry>()
-    private var activeTab = 0
+    private val filteredHistory = ArrayList<HistoryEntry>()
 
+    private var activeTab = 0
+    private var isLoading = false
+    private var uiRefreshPending = false
+    private var clockTicking = false
     private var customView: View? = null
     private var customCb: WebChromeClient.CustomViewCallback? = null
-    private var cx = 480f
-    private var cy = 270f
-    private var selectedDns = 0
+    private var cx = 420f
+    private var cy = 240f
     private var zoomPercent = 100
     private var dialogOpen = false
+    private var latestReleaseUrl: String? = null
+
+    private val voiceLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            val query = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!query.isNullOrBlank()) loadUrlOrSearch(query)
+        }
+    }
 
     private val clockRunnable = object : Runnable {
         override fun run() {
@@ -245,87 +309,233 @@ class MainActivity : Activity() {
 
     private val shieldRefreshRunnable = Runnable {
         uiRefreshPending = false
-        updateShield()
+        updateShieldUi()
     }
 
     private fun dp(i: Int) = (i * resources.displayMetrics.density).toInt()
     private fun adsOn() = prefs.getBoolean("ads", true)
     private fun desktopMode() = prefs.getBoolean("desktop", true)
+    private fun autoHideRail() = prefs.getBoolean("autoHideRail", false)
+    private fun restoreTabsOnLaunch() = prefs.getBoolean("restoreTabs", true)
+    private fun searchPreset(): SearchEnginePreset = SEARCH_PRESETS[prefs.getInt("searchIdx", 0).coerceIn(0, SEARCH_PRESETS.lastIndex)]
     private fun activeUa() = if (desktopMode()) UA_DESKTOP else UA_MOBILE
+    private fun isIncognito() = tabs.getOrNull(activeTab)?.incognito == true
     private fun isCurrentSitePaused(): Boolean {
         val reg = FilterEngine.regDomain(pageHost)
         return reg.isNotEmpty() && pausedSites.contains(reg)
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    override fun onCreate(b: Bundle?) {
-        super.onCreate(b)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        root = findViewById(R.id.root)
-        mainContainer = findViewById(R.id.mainContainer)
+        favicons = FaviconCache(this)
+        downloader = DownloadEngine(this) { onDownloadsChanged() }
+
+        bindViews()
+        totalBlocked.set(prefs.getInt("total", 0))
+        zoomPercent = prefs.getInt("zoom", 100).coerceIn(70, 180)
+        prefs.getStringSet("pausedSites", emptySet())?.let { pausedSites.addAll(it) }
+
+        loadBookmarks()
+        loadHistory()
+        loadTabs()
+
+        setupRail()
+        setupLists()
+        setupWebView()
+        setupTopBar()
+        setupFindBar()
+        setupHomeControls()
+        setupDownloadsControls()
+        setupHistoryControls()
+        setupShieldAndSettings()
+
+        BUILTIN.forEach { engine.addHost(it) }
+        loadFilterLists(false)
+        checkForUpdates(silent = true)
+
+        updateClockAndGreeting()
+        updateBadges()
+        updateShieldUi()
+        switchScreen(Screen.HOME)
+        homeSearch.requestFocus()
+    }
+
+    private fun bindViews() {
+        navRail = findViewById(R.id.navRail)
+        railHome = findViewById(R.id.railHome)
+        railBrowse = findViewById(R.id.railBrowse)
+        railTabs = findViewById(R.id.railTabs)
+        railDownloads = findViewById(R.id.railDownloads)
+        railHistory = findViewById(R.id.railHistory)
+        railShield = findViewById(R.id.railShield)
+        railSettings = findViewById(R.id.railSettings)
+        railTabsBadge = findViewById(R.id.railTabsBadge)
+        railDlBadge = findViewById(R.id.railDlBadge)
+        railShieldBadge = findViewById(R.id.railShieldBadge)
+
+        browseContainer = findViewById(R.id.browseContainer)
+        screenHome = findViewById(R.id.screenHome)
+        screenTabs = findViewById(R.id.screenTabs)
+        screenDownloads = findViewById(R.id.screenDownloads)
+        screenHistory = findViewById(R.id.screenHistory)
+        screenShield = findViewById(R.id.screenShield)
+        screenSettings = findViewById(R.id.screenSettings)
+
         web = findViewById(R.id.web)
-        home = findViewById(R.id.home)
-        panel = findViewById(R.id.panel)
-        panelScrim = findViewById(R.id.panelScrim)
         cursor = findViewById(R.id.cursor)
-        urlBar = findViewById(R.id.url)
-        backBtn = findViewById(R.id.back)
-        forwardBtn = findViewById(R.id.forward)
-        reloadBtn = findViewById(R.id.reload)
-        tabsBtn = findViewById(R.id.tabsBtn)
-        shield = findViewById(R.id.shield)
+        urlBar = findViewById(R.id.urlBar)
+        backBtn = findViewById(R.id.backBtn)
+        forwardBtn = findViewById(R.id.forwardBtn)
+        reloadBtn = findViewById(R.id.reloadBtn)
+        progress = findViewById(R.id.progress)
         findBar = findViewById(R.id.findBar)
         findInput = findViewById(R.id.findInput)
         findCount = findViewById(R.id.findCount)
+
+        homeGreet = findViewById(R.id.homeGreet)
+        homeStatusChip = findViewById(R.id.homeStatusChip)
+        homeClock = findViewById(R.id.homeClock)
+        homeDate = findViewById(R.id.homeDate)
+        homeSearch = findViewById(R.id.homeSearch)
+        homeUpdateBanner = findViewById(R.id.homeUpdateBanner)
+
+        dlEmptyText = findViewById(R.id.dlEmptyText)
+        histEmptyText = findViewById(R.id.histEmptyText)
+        dlUrlInput = findViewById(R.id.dlUrlInput)
+        histSearch = findViewById(R.id.histSearch)
+
+        shieldSummary = findViewById(R.id.shieldSummary)
+        blockedLogText = findViewById(R.id.blockedLogText)
         swAds = findViewById(R.id.swAds)
         swSite = findViewById(R.id.swSite)
         swCos = findViewById(R.id.swCos)
         swGuard = findViewById(R.id.swGuard)
         swDesktop = findViewById(R.id.swDesktop)
-        stats = findViewById(R.id.stats)
-        storageInfo = findViewById(R.id.storageInfo)
-        chip = findViewById(R.id.chip)
-        clockText = findViewById(R.id.clock)
-        dateText = findViewById(R.id.dateText)
-        dnsState = findViewById(R.id.dnsState)
-        custom = findViewById(R.id.custom)
-        grant = findViewById(R.id.grant)
-        progress = findViewById(R.id.progress)
+        swAutoHide = findViewById(R.id.swAutoHide)
+        swRestoreTabs = findViewById(R.id.swRestoreTabs)
+        pickSearchBtn = findViewById(R.id.pickSearchBtn)
         zoomLabel = findViewById(R.id.zoomLabel)
-        tilesGrid = findViewById(R.id.tiles)
-
-        totalBlocked.set(prefs.getInt("total", 0))
-        zoomPercent = prefs.getInt("zoom", 100).coerceIn(70, 180)
-        prefs.getStringSet("pausedSites", emptySet())?.let { pausedSites.addAll(it) }
-        tabs.add(TabItem("Home", ""))
-        loadBookmarks()
-        loadHistory()
-        cleanupTempFiles()
-
-        setupWebView()
-        BUILTIN.forEach { engine.addHost(it) }
-        buildHomeTiles()
-        setupSettings()
-        setupFindBar()
-        setupBar()
-        loadLists(false)
-        updateClockAndGreeting()
-        updateShield()
-        updateNavButtons()
-        updateTabsBadge()
-        showHome()
+        dnsStateText = findViewById(R.id.dnsStateText)
+        dnsGrantHint = findViewById(R.id.dnsGrantHint)
+        storageInfo = findViewById(R.id.storageInfo)
     }
 
-    private fun cleanupTempFiles() {
-        Thread {
-            try {
-                filesDir.listFiles()?.forEach { f ->
-                    if (f.name.endsWith(".tmp")) f.delete()
-                }
-            } catch (_: Exception) {
+    private fun setupRail() {
+        railHome.setOnClickListener { switchScreen(Screen.HOME) }
+        railBrowse.setOnClickListener {
+            val u = tabs.getOrNull(activeTab)?.url.orEmpty()
+            if (u.isEmpty() && web.url.isNullOrEmpty()) switchScreen(Screen.HOME)
+            else switchScreen(Screen.BROWSE)
+        }
+        railTabs.setOnClickListener { switchScreen(Screen.TABS) }
+        railDownloads.setOnClickListener { switchScreen(Screen.DOWNLOADS) }
+        railHistory.setOnClickListener { switchScreen(Screen.HISTORY) }
+        railShield.setOnClickListener { switchScreen(Screen.SHIELD) }
+        railSettings.setOnClickListener { switchScreen(Screen.SETTINGS) }
+    }
+
+    private fun switchScreen(screen: Screen) {
+        currentScreen = screen
+        browseContainer.visibility = if (screen == Screen.BROWSE) View.VISIBLE else View.GONE
+        screenHome.visibility = if (screen == Screen.HOME) View.VISIBLE else View.GONE
+        screenTabs.visibility = if (screen == Screen.TABS) View.VISIBLE else View.GONE
+        screenDownloads.visibility = if (screen == Screen.DOWNLOADS) View.VISIBLE else View.GONE
+        screenHistory.visibility = if (screen == Screen.HISTORY) View.VISIBLE else View.GONE
+        screenShield.visibility = if (screen == Screen.SHIELD) View.VISIBLE else View.GONE
+        screenSettings.visibility = if (screen == Screen.SETTINGS) View.VISIBLE else View.GONE
+
+        railHome.isSelected = screen == Screen.HOME
+        railBrowse.isSelected = screen == Screen.BROWSE
+        railTabs.isSelected = screen == Screen.TABS
+        railDownloads.isSelected = screen == Screen.DOWNLOADS
+        railHistory.isSelected = screen == Screen.HISTORY
+        railShield.isSelected = screen == Screen.SHIELD
+        railSettings.isSelected = screen == Screen.SETTINGS
+
+        navRail.visibility = if (screen == Screen.BROWSE && autoHideRail()) View.GONE else View.VISIBLE
+        if (screen != Screen.BROWSE) cursor.visibility = View.GONE
+
+        when (screen) {
+            Screen.HOME -> {
+                updateClockAndGreeting()
+                updateShieldUi()
             }
-        }.start()
+            Screen.BROWSE -> {
+                web.requestFocus()
+                updateNavButtons()
+            }
+            Screen.TABS -> tabsAdapter.notifyDataSetChanged()
+            Screen.DOWNLOADS -> onDownloadsChanged()
+            Screen.HISTORY -> refreshHistoryFilter(histSearch.text.toString())
+            Screen.SHIELD -> updateShieldUi()
+            Screen.SETTINGS -> refreshSettingsUi()
+        }
+    }
+
+    private fun setupLists() {
+        val bmRecycler = findViewById<RecyclerView>(R.id.bookmarksRecycler)
+        bmRecycler.layoutManager = GridLayoutManager(this, 4)
+        bookmarksAdapter = BookmarksAdapter(
+            items = bookmarks,
+            favicons = favicons,
+            onClick = { loadUrlOrSearch(it.url) },
+            onLongClick = { confirmRemoveBookmark(it) }
+        )
+        bmRecycler.adapter = bookmarksAdapter
+
+        val tabsRecycler = findViewById<RecyclerView>(R.id.tabsRecycler)
+        tabsRecycler.layoutManager = GridLayoutManager(this, 3)
+        tabsAdapter = TabsAdapter(
+            items = tabs,
+            activeIndexProvider = { activeTab },
+            favicons = favicons,
+            onOpen = { idx ->
+                activeTab = idx
+                updateBadges()
+                val t = tabs[idx]
+                if (t.url.isBlank()) switchScreen(Screen.HOME) else loadUrlOrSearch(t.url)
+            },
+            onClose = { idx ->
+                if (tabs.size > 1) {
+                    tabs.removeAt(idx)
+                    activeTab = activeTab.coerceAtMost(tabs.lastIndex)
+                    saveTabs()
+                    updateBadges()
+                    tabsAdapter.notifyDataSetChanged()
+                }
+            }
+        )
+        tabsRecycler.adapter = tabsAdapter
+
+        val dlRecycler = findViewById<RecyclerView>(R.id.downloadsRecycler)
+        dlRecycler.layoutManager = LinearLayoutManager(this)
+        downloadsAdapter = DownloadsAdapter(
+            items = { downloader.items },
+            onOpen = { item ->
+                val err = downloader.openFile(item)
+                if (err != null) toast(err)
+            },
+            onCancel = { downloader.cancel(it) },
+            onRetry = { downloader.retry(it, activeUa()) },
+            onDelete = { downloader.delete(it) }
+        )
+        dlRecycler.adapter = downloadsAdapter
+
+        val histRecycler = findViewById<RecyclerView>(R.id.historyRecycler)
+        histRecycler.layoutManager = LinearLayoutManager(this)
+        historyAdapter = HistoryAdapter(
+            items = filteredHistory,
+            favicons = favicons,
+            onOpen = { loadUrlOrSearch(it.url) },
+            onDelete = { entry ->
+                history.remove(entry)
+                saveHistory()
+                refreshHistoryFilter(histSearch.text.toString())
+            }
+        )
+        histRecycler.adapter = historyAdapter
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -348,15 +558,13 @@ class MainActivity : Activity() {
         web.addJavascriptInterface(Guard(), "LumenGuard")
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
 
-        // File download handler using Android's system DownloadManager
-        web.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-            confirmAndDownload(url, userAgent, contentDisposition, mimeType)
+        web.setDownloadListener { url, ua, cd, mime, _ ->
+            confirmDownload(url, ua, cd, mime)
         }
 
-        // Find-in-page match counter
-        web.setFindListener { activeMatchOrdinal, numberOfMatches, _ ->
+        web.setFindListener { active, total, _ ->
             runOnUiThread {
-                findCount.text = if (numberOfMatches == 0) "0/0" else "${activeMatchOrdinal + 1}/$numberOfMatches"
+                findCount.text = if (total == 0) "0/0" else "${active + 1}/$total"
             }
         }
 
@@ -368,6 +576,7 @@ class MainActivity : Activity() {
                     if (engine.shouldBlock(r.url.toString(), host, pageHost, accept)) {
                         blockedPage.incrementAndGet()
                         totalBlocked.incrementAndGet()
+                        if (host.isNotEmpty() && blockedDomainsPage.size < 40) blockedDomainsPage.add(host)
                         scheduleShieldUpdate()
                         return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
                     }
@@ -391,6 +600,7 @@ class MainActivity : Activity() {
                 isLoading = true
                 pageHost = Uri.parse(url ?: "").host ?: ""
                 blockedPage.set(0)
+                blockedDomainsPage.clear()
                 v.evaluateJavascript(GUARD_JS, null)
                 progress.visibility = View.VISIBLE
                 reloadBtn.setImageResource(R.drawable.ic_stop)
@@ -398,7 +608,7 @@ class MainActivity : Activity() {
                     if (!urlBar.hasFocus()) urlBar.setText(url)
                     tabs.getOrNull(activeTab)?.url = url
                 }
-                updateShield()
+                updateShieldUi()
                 updateNavButtons()
             }
 
@@ -413,13 +623,14 @@ class MainActivity : Activity() {
                 if (!url.isNullOrEmpty() && url.startsWith("http")) {
                     val title = (v.title ?: "").trim().ifEmpty { Uri.parse(url).host ?: url }
                     tabs.getOrNull(activeTab)?.let {
-                        it.title = title.take(28)
+                        it.title = title.take(30)
                         it.url = url
                     }
-                    recordHistory(title, url)
+                    saveTabs()
+                    if (!isIncognito()) recordHistory(title, url)
                 }
-                flushStats()
-                updateShield()
+                prefs.edit().putInt("total", totalBlocked.get()).apply()
+                updateShieldUi()
                 updateNavButtons()
             }
 
@@ -431,7 +642,7 @@ class MainActivity : Activity() {
                     }
                     AlertDialog.Builder(this@MainActivity)
                         .setTitle("Security warning")
-                        .setMessage("The certificate for ${Uri.parse(error.url ?: "").host ?: "this site"} is not trusted. Leave this page for safety?")
+                        .setMessage("Untrusted certificate for ${Uri.parse(error.url ?: "").host ?: "this site"}. Go back for safety?")
                         .setPositiveButton("Go back") { _, _ -> handler.cancel() }
                         .setNegativeButton("Proceed anyway") { _, _ -> handler.proceed() }
                         .setOnCancelListener { handler.cancel() }
@@ -440,13 +651,8 @@ class MainActivity : Activity() {
             }
 
             override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean {
-                toast("Web page ran out of memory. Returning home.")
-                try {
-                    (v.parent as? ViewGroup)?.removeView(v)
-                    v.destroy()
-                } catch (_: Exception) {
-                }
-                showHome()
+                toast("Page ran out of memory — returning home.")
+                switchScreen(Screen.HOME)
                 return true
             }
         }
@@ -463,6 +669,7 @@ class MainActivity : Activity() {
                             if (adsOn() && !isCurrentSitePaused() && engine.isBlockedHost(host)) {
                                 blockedPage.incrementAndGet()
                                 totalBlocked.incrementAndGet()
+                                blockedDomainsPage.add(host)
                                 scheduleShieldUpdate()
                                 blockedNote(u, true)
                             } else if (navAllowed(u, gesture)) {
@@ -490,11 +697,12 @@ class MainActivity : Activity() {
                 customView = v
                 customCb = cb
                 cursor.visibility = View.GONE
-                root.addView(v, FrameLayout.LayoutParams(-1, -1))
+                val decor = window.decorView as ViewGroup
+                decor.addView(v, ViewGroup.LayoutParams(-1, -1))
             }
 
             override fun onHideCustomView() {
-                customView?.let { root.removeView(it) }
+                customView?.let { (window.decorView as? ViewGroup)?.removeView(it) }
                 customView = null
                 customCb?.onCustomViewHidden()
                 customCb = null
@@ -503,303 +711,88 @@ class MainActivity : Activity() {
         }
 
         web.onFocusChangeListener = View.OnFocusChangeListener { _, f ->
-            cursor.visibility = if (f && home.visibility != View.VISIBLE && customView == null && panel.visibility != View.VISIBLE) {
-                View.VISIBLE
+            cursor.visibility = if (f && currentScreen == Screen.BROWSE && customView == null) View.VISIBLE else View.GONE
+        }
+    }
+
+    private fun setupTopBar() {
+        backBtn.setOnClickListener { goBackInWeb() }
+        forwardBtn.setOnClickListener { if (web.canGoForward()) web.goForward() }
+        reloadBtn.setOnClickListener { if (isLoading) web.stopLoading() else web.reload() }
+        findViewById<ImageButton>(R.id.voiceBtn).setOnClickListener { launchVoiceSearch() }
+        findViewById<ImageButton>(R.id.findBtn).setOnClickListener { openFindBar() }
+        findViewById<ImageButton>(R.id.starBtn).setOnClickListener { addCurrentBookmark() }
+        findViewById<ImageButton>(R.id.toggleRailBtn).setOnClickListener {
+            navRail.visibility = if (navRail.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            if (navRail.visibility == View.VISIBLE) railHome.requestFocus()
+        }
+        urlBar.setOnEditorActionListener { v, a, _ ->
+            if (a == EditorInfo.IME_ACTION_GO || a == EditorInfo.IME_NULL) {
+                loadUrlOrSearch(v.text.toString())
+                true
             } else {
-                View.GONE
+                false
             }
         }
     }
 
-    private fun confirmAndDownload(url: String, userAgent: String, contentDisposition: String, mimeType: String) {
-        val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
-        val host = Uri.parse(url).host ?: "website"
-        AlertDialog.Builder(this)
-            .setTitle("Download file?")
-            .setMessage("Save \"$fileName\" from $host to your Downloads folder?")
-            .setPositiveButton("Download") { _, _ ->
-                try {
-                    val req = DownloadManager.Request(Uri.parse(url)).apply {
-                        setTitle(fileName)
-                        setDescription("Downloading via Prism TV")
-                        setMimeType(mimeType)
-                        addRequestHeader("User-Agent", userAgent)
-                        CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
-                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-                    }
-                    val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                    dm.enqueue(req)
-                    toast("Downloading $fileName…")
-                } catch (e: Exception) {
-                    toast("Download failed: ${e.message}")
-                }
+    private fun setupHomeControls() {
+        findViewById<Button>(R.id.homeGoBtn).setOnClickListener { loadUrlOrSearch(homeSearch.text.toString()) }
+        findViewById<ImageButton>(R.id.homeVoiceBtn).setOnClickListener { launchVoiceSearch() }
+        homeSearch.setOnEditorActionListener { v, a, _ ->
+            if (a == EditorInfo.IME_ACTION_GO || a == EditorInfo.IME_NULL) {
+                loadUrlOrSearch(v.text.toString())
+                true
+            } else {
+                false
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+        }
+        findViewById<Button>(R.id.newTabBtn).setOnClickListener { createNewTab(false) }
+        findViewById<Button>(R.id.newIncognitoBtn).setOnClickListener { createNewTab(true) }
+        homeUpdateBanner.setOnClickListener {
+            latestReleaseUrl?.let { loadUrlOrSearch(it) }
+        }
     }
 
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_MODERATE) {
-            try {
-                web.clearCache(false)
-            } catch (_: Exception) {
+    private fun setupDownloadsControls() {
+        findViewById<Button>(R.id.dlClearDoneBtn).setOnClickListener { downloader.clearCompleted() }
+        val startDl = {
+            val raw = dlUrlInput.text.toString().trim()
+            if (raw.startsWith("http://") || raw.startsWith("https://")) {
+                confirmDownload(raw, activeUa(), null, null)
+                dlUrlInput.setText("")
+            } else {
+                toast("Enter a valid http:// or https:// file URL")
+            }
+        }
+        findViewById<Button>(R.id.dlStartBtn).setOnClickListener { startDl() }
+        dlUrlInput.setOnEditorActionListener { _, a, _ ->
+            if (a == EditorInfo.IME_ACTION_GO || a == EditorInfo.IME_NULL) {
+                startDl()
+                true
+            } else {
+                false
             }
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        web.onResume()
-        clockTicking = true
-        mainHandler.removeCallbacks(clockRunnable)
-        mainHandler.post(clockRunnable)
-    }
-
-    override fun onPause() {
-        clockTicking = false
-        mainHandler.removeCallbacks(clockRunnable)
-        mainHandler.removeCallbacks(shieldRefreshRunnable)
-        flushStats()
-        web.onPause()
-        super.onPause()
-    }
-
-    override fun onDestroy() {
-        mainHandler.removeCallbacksAndMessages(null)
-        try {
-            web.stopLoading()
-            web.destroy()
-        } catch (_: Exception) {
-        }
-        super.onDestroy()
-    }
-
-    private fun flushStats() {
-        prefs.edit().putInt("total", totalBlocked.get()).apply()
-    }
-
-    private fun scheduleShieldUpdate() {
-        if (uiRefreshPending) return
-        uiRefreshPending = true
-        mainHandler.postDelayed(shieldRefreshRunnable, 350L)
-    }
-
-    // ---------- Filter lists ----------
-    private fun loadLists(forceDownload: Boolean) {
-        Thread {
-            try {
-                val lastTs = prefs.getLong("listsUpdatedTs", 0L)
-                val stale = System.currentTimeMillis() - lastTs > AUTO_UPDATE_MS
-                var ok = 0
-                var downloaded = 0
-                LISTS.forEachIndexed { i, u ->
-                    val target = File(filesDir, "list$i.txt")
-                    if (forceDownload || !target.exists() || target.length() == 0L || stale) {
-                        downloaded++
-                        val tmp = File(filesDir, "list$i.tmp")
-                        try {
-                            val c = (URL(u).openConnection() as HttpURLConnection).apply {
-                                connectTimeout = 15_000
-                                readTimeout = 60_000
-                                instanceFollowRedirects = true
-                                setRequestProperty("User-Agent", UA_DESKTOP)
-                            }
-                            if (c.responseCode in 200..299) {
-                                c.inputStream.use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
-                                if (tmp.length() > 0L) {
-                                    if (target.exists()) target.delete()
-                                    tmp.renameTo(target)
-                                    ok++
-                                } else {
-                                    tmp.delete()
-                                }
-                            } else {
-                                tmp.delete()
-                            }
-                            c.disconnect()
-                        } catch (_: Exception) {
-                            tmp.delete()
-                        }
-                    }
-                }
-                if (ok > 0) {
-                    val nowStr = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date())
-                    prefs.edit()
-                        .putString("listsUpdated", nowStr)
-                        .putLong("listsUpdatedTs", System.currentTimeMillis())
-                        .putInt("listsOk", ok)
-                        .apply()
-                }
-                val e = FilterEngine()
-                BUILTIN.forEach { e.addHost(it) }
-                LISTS.indices.forEach { i ->
-                    val f = File(filesDir, "list$i.txt")
-                    if (f.exists() && f.length() > 0L) {
-                        f.bufferedReader().useLines { ls -> ls.forEach { e.addLine(it) } }
-                    }
-                }
-                e.finish()
-                engine = e
-                runOnUiThread {
-                    updateShield()
-                    if (forceDownload) {
-                        toast(
-                            if (ok == 0) "Update failed. Check your connection."
-                            else "Updated $ok of ${LISTS.size} lists (${e.count()} rules)"
-                        )
-                    } else if (downloaded > 0 && ok == 0) {
-                        toast("Using built-in shield (filter download unavailable).")
-                    }
-                }
-            } catch (ex: Exception) {
-                runOnUiThread { if (forceDownload) toast("Update failed: ${ex.message}") }
-            }
-        }.start()
-    }
-
-    private fun dirSize(dir: File?): Long {
-        if (dir == null || !dir.exists()) return 0L
-        var sum = 0L
-        dir.listFiles()?.forEach { f ->
-            sum += if (f.isDirectory) dirSize(f) else f.length()
-        }
-        return sum
-    }
-
-    private fun refreshStorageInfo() {
-        Thread {
-            val cacheBytes = dirSize(cacheDir)
-            val listBytes = dirSize(filesDir)
-            val fmt = { b: Long -> String.format(Locale.US, "%.1f MB", b / (1024f * 1024f)) }
-            runOnUiThread {
-                storageInfo.text = "Cache: ${fmt(cacheBytes)}  •  Filter lists: ${fmt(listBytes)}"
-            }
-        }.start()
-    }
-
-    private fun updateShield() {
-        val active = adsOn() && !isCurrentSitePaused()
-        val count = blockedPage.get()
-        shield.text = when {
-            !adsOn() -> "Shield off"
-            isCurrentSitePaused() -> "Paused"
-            else -> "Shield · $count"
-        }
-        shield.setBackgroundResource(if (active) R.drawable.shield_on_bg else R.drawable.shield_off_bg)
-        shield.setTextColor(getColor(if (active) R.color.good else R.color.warn))
-
-        val updated = prefs.getString("listsUpdated", "Built-in only")
-        val redir = prefs.getInt("redir", 0)
-        stats.text = "${engine.count()} rules loaded · ${totalBlocked.get()} blocked · $redir popups stopped\n" +
-            "Last list update: $updated\n" +
-            "Lists: uBlock, EasyList, EasyPrivacy, Peter Lowe"
-
-        val shieldSummary = if (adsOn()) "Shield On" else "Shield Off"
-        chip.text = "$shieldSummary  •  ${engine.count()} rules  •  DNS: ${currentDns()}"
-    }
-
-    private fun updateNavButtons() {
-        val onWeb = home.visibility != View.VISIBLE
-        backBtn.alpha = if (onWeb && web.canGoBack()) 1f else 0.45f
-        forwardBtn.alpha = if (onWeb && web.canGoForward()) 1f else 0.45f
-    }
-
-    private fun updateTabsBadge() {
-        tabsBtn.text = tabs.size.toString()
-    }
-
-    private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
-
-    // ---------- Tabs ----------
-    private fun showTabsDialog() {
-        if (panel.visibility == View.VISIBLE) closePanel()
-        val labels = tabs.mapIndexed { i, t ->
-            val mark = if (i == activeTab) "● " else "○ "
-            val label = t.title.ifEmpty { "Home" }
-            "$mark$label"
-        }.toMutableList()
-        val canAdd = tabs.size < MAX_TABS
-        if (canAdd) labels.add("+  New Tab")
-        AlertDialog.Builder(this)
-            .setTitle("Tabs (${tabs.size}/$MAX_TABS)")
-            .setItems(labels.toTypedArray()) { _, idx ->
-                if (canAdd && idx == tabs.size) {
-                    tabs.add(TabItem("Home", ""))
-                    activeTab = tabs.lastIndex
-                    updateTabsBadge()
-                    showHome()
-                } else {
-                    activeTab = idx
-                    val target = tabs[idx]
-                    updateTabsBadge()
-                    if (target.url.isEmpty()) showHome() else load(target.url)
-                }
-            }
-            .setNeutralButton(if (tabs.size > 1) "Close Current" else null) { _, _ ->
-                if (tabs.size > 1) {
-                    tabs.removeAt(activeTab)
-                    activeTab = activeTab.coerceAtMost(tabs.lastIndex)
-                    updateTabsBadge()
-                    val target = tabs[activeTab]
-                    if (target.url.isEmpty()) showHome() else load(target.url)
-                }
-            }
-            .setNegativeButton("Done", null)
-            .show()
-    }
-
-    // ---------- History ----------
-    private fun loadHistory() {
-        history.clear()
-        val raw = prefs.getString("history", null) ?: return
-        try {
-            val arr = JSONArray(raw)
-            for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                history.add(HistoryEntry(o.getString("t"), o.getString("u"), o.optString("d", "")))
-            }
-        } catch (_: Exception) {
+    private fun setupHistoryControls() {
+        findViewById<Button>(R.id.histClearAllBtn).setOnClickListener {
             history.clear()
+            saveHistory()
+            web.clearHistory()
+            refreshHistoryFilter("")
+            toast("History cleared")
         }
-    }
-
-    private fun saveHistory() {
-        val arr = JSONArray()
-        history.forEach { h -> arr.put(JSONObject().put("t", h.title).put("u", h.url).put("d", h.time)) }
-        prefs.edit().putString("history", arr.toString()).apply()
-    }
-
-    private fun recordHistory(title: String, url: String) {
-        if (history.firstOrNull()?.url == url) return
-        val now = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date())
-        history.add(0, HistoryEntry(title.take(40), url, now))
-        while (history.size > MAX_HISTORY) history.removeAt(history.lastIndex)
-        saveHistory()
-    }
-
-    private fun showHistoryDialog() {
-        if (panel.visibility == View.VISIBLE) closePanel()
-        if (history.isEmpty()) {
-            toast("No browsing history yet")
-            return
-        }
-        val items = history.map { "${it.title}\n${it.time}  •  ${Uri.parse(it.url).host ?: it.url}" }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("History (${history.size})")
-            .setItems(items) { _, idx -> load(history[idx].url) }
-            .setNeutralButton("Clear History") { _, _ ->
-                history.clear()
-                saveHistory()
-                web.clearHistory()
-                toast("History cleared")
+        histSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                refreshHistoryFilter(s?.toString() ?: "")
             }
-            .setNegativeButton("Close", null)
-            .show()
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
     }
 
-    // ---------- Find in Page ----------
     private fun setupFindBar() {
         findInput.setOnEditorActionListener { v, a, _ ->
             if (a == EditorInfo.IME_ACTION_SEARCH || a == EditorInfo.IME_NULL) {
@@ -812,29 +805,541 @@ class MainActivity : Activity() {
         }
         findViewById<Button>(R.id.findPrev).setOnClickListener { web.findNext(false) }
         findViewById<Button>(R.id.findNext).setOnClickListener { web.findNext(true) }
-        findViewById<Button>(R.id.findClose).setOnClickListener { closeFindBar() }
+        findViewById<Button>(R.id.findClose).setOnClickListener {
+            findBar.visibility = View.GONE
+            web.clearMatches()
+            findInput.setText("")
+            findCount.text = "0/0"
+            web.requestFocus()
+        }
     }
 
     private fun openFindBar() {
-        if (home.visibility == View.VISIBLE) {
-            toast("Open a web page first to search text")
-            return
-        }
-        if (panel.visibility == View.VISIBLE) closePanel()
         findBar.visibility = View.VISIBLE
         findCount.text = "0/0"
         findInput.requestFocus()
     }
 
-    private fun closeFindBar() {
-        findBar.visibility = View.GONE
-        web.clearMatches()
-        findInput.setText("")
-        findCount.text = "0/0"
-        web.requestFocus()
+    private fun setupShieldAndSettings() {
+        swAds.isChecked = adsOn()
+        swCos.isChecked = prefs.getBoolean("cos", true)
+        swGuard.isChecked = prefs.getBoolean("guard", true)
+        swDesktop.isChecked = desktopMode()
+        swAutoHide.isChecked = autoHideRail()
+        swRestoreTabs.isChecked = restoreTabsOnLaunch()
+
+        swAds.setOnCheckedChangeListener { _, on ->
+            prefs.edit().putBoolean("ads", on).apply()
+            updateShieldUi()
+        }
+        swSite.setOnCheckedChangeListener { _, paused ->
+            val reg = FilterEngine.regDomain(pageHost)
+            if (reg.isNotEmpty()) {
+                if (paused) pausedSites.add(reg) else pausedSites.remove(reg)
+                prefs.edit().putStringSet("pausedSites", HashSet(pausedSites)).apply()
+                updateShieldUi()
+            }
+        }
+        swCos.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("cos", on).apply() }
+        swGuard.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("guard", on).apply() }
+        swDesktop.setOnCheckedChangeListener { _, on ->
+            prefs.edit().putBoolean("desktop", on).apply()
+            web.settings.userAgentString = activeUa()
+            if (!web.url.isNullOrEmpty()) web.reload()
+            toast(if (on) "Desktop mode enabled" else "Mobile mode enabled")
+        }
+        swAutoHide.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("autoHideRail", on).apply() }
+        swRestoreTabs.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("restoreTabs", on).apply() }
+
+        findViewById<Button>(R.id.updateListsBtn).setOnClickListener {
+            toast("Updating filter lists…")
+            loadFilterLists(true)
+        }
+        pickSearchBtn.setOnClickListener { showSearchEngineDialog() }
+        findViewById<Button>(R.id.zoomOutBtn).setOnClickListener { changeZoom(-10) }
+        findViewById<Button>(R.id.zoomInBtn).setOnClickListener { changeZoom(10) }
+        findViewById<Button>(R.id.pickDnsBtn).setOnClickListener { showDnsDialog() }
+        findViewById<Button>(R.id.clearCacheBtn).setOnClickListener {
+            web.clearCache(true)
+            favicons.clear()
+            cacheDir.deleteRecursively()
+            cacheDir.mkdirs()
+            refreshSettingsUi()
+            toast("Cache cleared")
+        }
+        findViewById<Button>(R.id.clearAllBtn).setOnClickListener { confirmClearAllData() }
+        findViewById<Button>(R.id.resetTilesBtn).setOnClickListener {
+            bookmarks.clear()
+            bookmarks.addAll(DEFAULT_SITES)
+            saveBookmarks()
+            bookmarksAdapter.notifyDataSetChanged()
+            toast("Quick Access tiles reset")
+        }
+        findViewById<Button>(R.id.checkUpdateBtn).setOnClickListener { checkForUpdates(silent = false) }
+        dnsGrantHint.text = "Grant once via ADB to switch system Private DNS:\nadb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
     }
 
-    // ---------- Redirect / popup guard ----------
+    private fun refreshSettingsUi() {
+        pickSearchBtn.text = "Search engine: ${searchPreset().name}"
+        zoomLabel.text = "$zoomPercent%"
+        dnsStateText.text = "Current system DNS: ${currentDns()}"
+        Thread {
+            val cacheMb = dirSize(cacheDir) / (1024f * 1024f)
+            val listMb = dirSize(filesDir) / (1024f * 1024f)
+            val dlMb = dirSize(downloader.downloadDir()) / (1024f * 1024f)
+            runOnUiThread {
+                storageInfo.text = String.format(
+                    Locale.US,
+                    "Cache: %.1f MB  •  Filters: %.1f MB  •  Downloads: %.1f MB",
+                    cacheMb, listMb, dlMb
+                )
+            }
+        }.start()
+    }
+
+    private fun showSearchEngineDialog() {
+        val names = SEARCH_PRESETS.map { it.name }.toTypedArray()
+        val cur = prefs.getInt("searchIdx", 0).coerceIn(0, SEARCH_PRESETS.lastIndex)
+        AlertDialog.Builder(this)
+            .setTitle("Default search engine")
+            .setSingleChoiceItems(names, cur) { d, idx ->
+                prefs.edit().putInt("searchIdx", idx).apply()
+                pickSearchBtn.text = "Search engine: ${SEARCH_PRESETS[idx].name}"
+                updateClockAndGreeting()
+                d.dismiss()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showDnsDialog() {
+        val names = DNS_PRESETS.map { it.first }.toTypedArray()
+        val cur = prefs.getInt("dnsIdx", 0).coerceIn(0, DNS_PRESETS.lastIndex)
+        AlertDialog.Builder(this)
+            .setTitle("Private DNS")
+            .setSingleChoiceItems(names, cur) { d, idx ->
+                d.dismiss()
+                val (_, value) = DNS_PRESETS[idx]
+                if (value == "custom") {
+                    val input = EditText(this).apply {
+                        hint = "dns.adguard-dns.com"
+                        setText(prefs.getString("customDns", ""))
+                    }
+                    AlertDialog.Builder(this)
+                        .setTitle("Custom DNS hostname")
+                        .setView(input)
+                        .setPositiveButton("Apply") { _, _ ->
+                            val clean = input.text.toString().trim()
+                                .removePrefix("https://").removePrefix("http://")
+                                .substringBefore('/').lowercase(Locale.ROOT)
+                            if (!DNS_HOST_REGEX.matches(clean)) {
+                                toast("Invalid DNS hostname")
+                            } else {
+                                prefs.edit().putInt("dnsIdx", idx).putString("customDns", clean).apply()
+                                applyDnsValue(clean)
+                            }
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                } else {
+                    prefs.edit().putInt("dnsIdx", idx).apply()
+                    applyDnsValue(value)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun applyDnsValue(hostname: String) {
+        try {
+            when {
+                hostname.isEmpty() -> Settings.Global.putString(contentResolver, "private_dns_mode", "opportunistic")
+                hostname == "off" -> Settings.Global.putString(contentResolver, "private_dns_mode", "off")
+                else -> {
+                    Settings.Global.putString(contentResolver, "private_dns_mode", "hostname")
+                    Settings.Global.putString(contentResolver, "private_dns_specifier", hostname)
+                }
+            }
+            dnsGrantHint.visibility = View.GONE
+            toast("DNS set to ${currentDns()}")
+        } catch (_: SecurityException) {
+            dnsGrantHint.visibility = View.VISIBLE
+            toast("ADB permission needed (shown below)")
+        }
+        dnsStateText.text = "Current system DNS: ${currentDns()}"
+    }
+
+    private fun currentDns(): String = try {
+        val m = Settings.Global.getString(contentResolver, "private_dns_mode") ?: "opportunistic"
+        when (m) {
+            "hostname" -> Settings.Global.getString(contentResolver, "private_dns_specifier") ?: "custom"
+            "off" -> "off"
+            else -> "automatic"
+        }
+    } catch (_: Exception) {
+        "unknown"
+    }
+
+    private fun changeZoom(delta: Int) {
+        zoomPercent = (zoomPercent + delta).coerceIn(70, 180)
+        web.settings.textZoom = zoomPercent
+        prefs.edit().putInt("zoom", zoomPercent).apply()
+        zoomLabel.text = "$zoomPercent%"
+    }
+
+    private fun launchVoiceSearch() {
+        try {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to search Prism TV")
+            }
+            voiceLauncher.launch(intent)
+        } catch (_: Exception) {
+            toast("Voice search is not available on this TV")
+        }
+    }
+
+    private fun confirmDownload(url: String, ua: String, cd: String?, mime: String?) {
+        val host = Uri.parse(url).host ?: "website"
+        AlertDialog.Builder(this)
+            .setTitle("Download file?")
+            .setMessage("Download from $host into Prism TV Downloads?")
+            .setPositiveButton("Download") { _, _ ->
+                downloader.enqueue(url, ua, cd, mime)
+                toast("Download started — view in Downloads tab")
+                switchScreen(Screen.DOWNLOADS)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun onDownloadsChanged() {
+        downloadsAdapter.notifyDataSetChanged()
+        dlEmptyText.visibility = if (downloader.items.isEmpty()) View.VISIBLE else View.GONE
+        val active = downloader.activeCount()
+        railDlBadge.visibility = if (active > 0) View.VISIBLE else View.GONE
+        railDlBadge.text = active.toString()
+    }
+
+    private fun createNewTab(incognito: Boolean) {
+        if (tabs.size >= MAX_TABS) {
+            toast("Maximum $MAX_TABS tabs reached")
+            return
+        }
+        tabs.add(TabItem(if (incognito) "Private Tab" else "Home", "", incognito))
+        activeTab = tabs.lastIndex
+        saveTabs()
+        updateBadges()
+        CookieManager.getInstance().setAcceptCookie(!incognito)
+        switchScreen(Screen.HOME)
+        homeSearch.requestFocus()
+        toast(if (incognito) "Opened private tab" else "Opened new tab")
+    }
+
+    private fun loadUrlOrSearch(input: String) {
+        val q = input.trim()
+        if (q.isEmpty()) return
+        val u = when {
+            q.startsWith("http://") || q.startsWith("https://") -> q
+            !q.contains(" ") && q.contains(".") -> "https://$q"
+            else -> searchPreset().queryPrefix + URLEncoder.encode(q, "UTF-8")
+        }
+        userNavUntil = SystemClock.uptimeMillis() + 8000
+        urlBar.setText(u)
+        homeSearch.setText("")
+        findBar.visibility = View.GONE
+        CookieManager.getInstance().setAcceptCookie(!isIncognito())
+        tabs.getOrNull(activeTab)?.let {
+            it.url = u
+            it.title = Uri.parse(u).host?.removePrefix("www.") ?: u
+        }
+        saveTabs()
+        switchScreen(Screen.BROWSE)
+        web.loadUrl(u)
+        web.post {
+            cx = (web.width / 2f).coerceAtLeast(10f)
+            cy = (web.height / 2f).coerceAtLeast(10f)
+            moveCursor()
+        }
+        updateNavButtons()
+    }
+
+    private fun updateBadges() {
+        railTabsBadge.text = tabs.size.toString()
+        railShieldBadge.text = blockedPage.get().toString()
+    }
+
+    private fun updateNavButtons() {
+        backBtn.alpha = if (web.canGoBack()) 1f else 0.4f
+        forwardBtn.alpha = if (web.canGoForward()) 1f else 0.4f
+    }
+
+    private fun updateShieldUi() {
+        val on = adsOn()
+        val paused = isCurrentSitePaused()
+        val count = blockedPage.get()
+        railShieldBadge.text = if (!on || paused) "OFF" else count.toString()
+        railShieldBadge.setTextColor(getColor(if (on && !paused) R.color.good else R.color.warn))
+        shieldSummary.text = "${if (on) "Shield ON" else "Shield OFF"}  •  ${engine.count()} rules  •  ${totalBlocked.get()} blocked total"
+        shieldSummary.setTextColor(getColor(if (on) R.color.good else R.color.warn))
+
+        val reg = FilterEngine.regDomain(pageHost)
+        if (reg.isNotEmpty()) {
+            swSite.visibility = View.VISIBLE
+            swSite.text = "Pause shield on $reg"
+            swSite.isChecked = paused
+        } else {
+            swSite.visibility = View.GONE
+        }
+
+        val logCopy = synchronized(blockedDomainsPage) { blockedDomainsPage.toList() }
+        blockedLogText.text = if (logCopy.isEmpty()) {
+            "No blocked domains recorded on this page yet."
+        } else {
+            logCopy.joinToString("\n") { "•  $it" }
+        }
+    }
+
+    private fun updateClockAndGreeting() {
+        val cal = Calendar.getInstance()
+        val h = cal.get(Calendar.HOUR_OF_DAY)
+        homeGreet.text = when {
+            h < 12 -> "Good morning"
+            h < 18 -> "Good afternoon"
+            else -> "Good evening"
+        }
+        homeClock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(cal.time)
+        homeDate.text = SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(cal.time)
+        val shieldTxt = if (adsOn()) "Shield On" else "Shield Off"
+        homeStatusChip.text = "$shieldTxt  •  ${searchPreset().name}  •  DNS: ${currentDns()}"
+    }
+
+    private fun scheduleShieldUpdate() {
+        if (uiRefreshPending) return
+        uiRefreshPending = true
+        mainHandler.postDelayed(shieldRefreshRunnable, 350L)
+    }
+
+    // ---------- Filter lists & Update check ----------
+    private fun loadFilterLists(force: Boolean) {
+        Thread {
+            val lastTs = prefs.getLong("listsUpdatedTs", 0L)
+            val stale = System.currentTimeMillis() - lastTs > AUTO_UPDATE_MS
+            var ok = 0
+            LISTS.forEachIndexed { i, url ->
+                val target = File(filesDir, "list$i.txt")
+                if (force || !target.exists() || target.length() == 0L || stale) {
+                    val tmp = File(filesDir, "list$i.tmp")
+                    try {
+                        val req = Request.Builder().url(url).header("User-Agent", UA_DESKTOP).build()
+                        httpClient.newCall(req).execute().use { resp ->
+                            if (resp.isSuccessful) {
+                                resp.body?.byteStream()?.use { inp -> tmp.outputStream().use { inp.copyTo(it) } }
+                                if (tmp.length() > 0L) {
+                                    if (target.exists()) target.delete()
+                                    tmp.renameTo(target)
+                                    ok++
+                                } else tmp.delete()
+                            } else tmp.delete()
+                        }
+                    } catch (_: Exception) {
+                        tmp.delete()
+                    }
+                }
+            }
+            if (ok > 0) prefs.edit().putLong("listsUpdatedTs", System.currentTimeMillis()).apply()
+            val e = FilterEngine()
+            BUILTIN.forEach { e.addHost(it) }
+            LISTS.indices.forEach { i ->
+                val f = File(filesDir, "list$i.txt")
+                if (f.exists() && f.length() > 0L) f.bufferedReader().useLines { ls -> ls.forEach { e.addLine(it) } }
+            }
+            e.finish()
+            engine = e
+            runOnUiThread {
+                updateShieldUi()
+                if (force) toast(if (ok == 0) "Update failed. Check connection." else "Updated $ok lists (${e.count()} rules)")
+            }
+        }.start()
+    }
+
+    private fun checkForUpdates(silent: Boolean) {
+        Thread {
+            try {
+                val req = Request.Builder()
+                    .url("https://api.github.com/repos/imursatyam/LumenTV/releases/latest")
+                    .header("Accept", "application/vnd.github+json")
+                    .build()
+                httpClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        if (!silent) runOnUiThread { toast("Could not check updates") }
+                        return@use
+                    }
+                    val json = JSONObject(resp.body?.string() ?: return@use)
+                    val tag = json.optString("tag_name", "").removePrefix("v")
+                    val htmlUrl = json.optString("html_url", "")
+                    if (tag.isNotEmpty() && tag != APP_VERSION) {
+                        latestReleaseUrl = htmlUrl
+                        runOnUiThread {
+                            homeUpdateBanner.text = "Update available: Prism TV v$tag — press OK to open release page"
+                            homeUpdateBanner.visibility = View.VISIBLE
+                            if (!silent) toast("New version v$tag available!")
+                        }
+                    } else if (!silent) {
+                        runOnUiThread { toast("You're on the latest version (v$APP_VERSION)") }
+                    }
+                }
+            } catch (_: Exception) {
+                if (!silent) runOnUiThread { toast("Update check failed") }
+            }
+        }.start()
+    }
+
+    // ---------- Persistence ----------
+    private fun loadBookmarks() {
+        bookmarks.clear()
+        val raw = prefs.getString("bookmarks", null)
+        if (raw != null) {
+            try {
+                val arr = JSONArray(raw)
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    bookmarks.add(Bookmark(o.getString("n"), o.getString("u")))
+                }
+            } catch (_: Exception) {
+                bookmarks.clear()
+            }
+        }
+        if (bookmarks.isEmpty()) bookmarks.addAll(DEFAULT_SITES)
+    }
+
+    private fun saveBookmarks() {
+        val arr = JSONArray()
+        bookmarks.forEach { arr.put(JSONObject().put("n", it.name).put("u", it.url)) }
+        prefs.edit().putString("bookmarks", arr.toString()).apply()
+    }
+
+    private fun addCurrentBookmark() {
+        val url = web.url ?: return toast("Open a page first")
+        if (bookmarks.any { it.url == url }) return toast("Already pinned")
+        val name = (web.title ?: "").trim().ifEmpty { Uri.parse(url).host?.removePrefix("www.") ?: "Site" }.take(20)
+        bookmarks.add(Bookmark(name, url))
+        saveBookmarks()
+        bookmarksAdapter.notifyDataSetChanged()
+        toast("Pinned \"$name\" to Home")
+    }
+
+    private fun confirmRemoveBookmark(index: Int) {
+        val bm = bookmarks.getOrNull(index) ?: return
+        AlertDialog.Builder(this)
+            .setTitle("Remove bookmark?")
+            .setMessage("Remove \"${bm.name}\" from Quick Access?")
+            .setPositiveButton("Remove") { _, _ ->
+                bookmarks.removeAt(index)
+                saveBookmarks()
+                bookmarksAdapter.notifyDataSetChanged()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun loadTabs() {
+        tabs.clear()
+        if (restoreTabsOnLaunch()) {
+            val raw = prefs.getString("tabs", null)
+            if (raw != null) {
+                try {
+                    val arr = JSONArray(raw)
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        tabs.add(TabItem(o.optString("t", "Home"), o.optString("u", "")))
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+        if (tabs.isEmpty()) tabs.add(TabItem("Home", ""))
+        activeTab = 0
+    }
+
+    private fun saveTabs() {
+        val arr = JSONArray()
+        tabs.filter { !it.incognito }.forEach { arr.put(JSONObject().put("t", it.title).put("u", it.url)) }
+        prefs.edit().putString("tabs", arr.toString()).apply()
+    }
+
+    private fun loadHistory() {
+        history.clear()
+        val raw = prefs.getString("history", null) ?: return
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                history.add(HistoryEntry(o.getString("t"), o.getString("u"), o.optString("d", "")))
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun saveHistory() {
+        val arr = JSONArray()
+        history.forEach { arr.put(JSONObject().put("t", it.title).put("u", it.url).put("d", it.time)) }
+        prefs.edit().putString("history", arr.toString()).apply()
+    }
+
+    private fun recordHistory(title: String, url: String) {
+        if (history.firstOrNull()?.url == url) return
+        val now = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date())
+        history.add(0, HistoryEntry(title.take(44), url, now))
+        while (history.size > MAX_HISTORY) history.removeAt(history.lastIndex)
+        saveHistory()
+    }
+
+    private fun refreshHistoryFilter(query: String) {
+        val q = query.trim().lowercase(Locale.ROOT)
+        filteredHistory.clear()
+        filteredHistory.addAll(
+            if (q.isEmpty()) history else history.filter {
+                it.title.lowercase(Locale.ROOT).contains(q) || it.url.lowercase(Locale.ROOT).contains(q)
+            }
+        )
+        historyAdapter.notifyDataSetChanged()
+        histEmptyText.visibility = if (filteredHistory.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun confirmClearAllData() {
+        AlertDialog.Builder(this)
+            .setTitle("Clear all browsing data?")
+            .setMessage("Clears cookies, cache, favicons, history, and blocked counters.")
+            .setPositiveButton("Clear") { _, _ ->
+                CookieManager.getInstance().removeAllCookies(null)
+                CookieManager.getInstance().flush()
+                WebStorage.getInstance().deleteAllData()
+                web.clearCache(true)
+                web.clearHistory()
+                favicons.clear()
+                history.clear()
+                saveHistory()
+                totalBlocked.set(0)
+                blockedPage.set(0)
+                blockedDomainsPage.clear()
+                prefs.edit().putInt("total", 0).putInt("redir", 0).apply()
+                refreshSettingsUi()
+                updateShieldUi()
+                toast("All browsing data cleared")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun dirSize(dir: File?): Long {
+        if (dir == null || !dir.exists()) return 0L
+        var sum = 0L
+        dir.listFiles()?.forEach { sum += if (it.isDirectory) dirSize(it) else it.length() }
+        return sum
+    }
+
+    // ---------- Redirect / Overlay Guard ----------
     inner class Guard {
         @JavascriptInterface
         fun tap(href: String, trusted: Int) {
@@ -859,27 +1364,21 @@ class MainActivity : Activity() {
                 if (sc != "http" && sc != "https") {
                     blockedNote(u, false)
                     false
-                } else {
-                    navAllowed(u, true)
-                }
+                } else navAllowed(u, true)
             } catch (_: Exception) {
                 false
             }
         }
     }
 
-    private fun unwrapRedirect(u: Uri): Uri {
-        return try {
-            for (k in listOf("uddg", "url", "target", "dest", "redirect", "goto")) {
-                val v = u.getQueryParameter(k)
-                if (!v.isNullOrEmpty() && (v.startsWith("http://") || v.startsWith("https://"))) {
-                    return Uri.parse(v)
-                }
-            }
-            u
-        } catch (_: Exception) {
-            u
+    private fun unwrapRedirect(u: Uri): Uri = try {
+        for (k in listOf("uddg", "url", "target", "dest", "redirect", "goto")) {
+            val v = u.getQueryParameter(k)
+            if (!v.isNullOrEmpty() && (v.startsWith("http://") || v.startsWith("https://"))) return Uri.parse(v)
         }
+        u
+    } catch (_: Exception) {
+        u
     }
 
     private fun navAllowed(rawUri: Uri, gesture: Boolean): Boolean {
@@ -888,55 +1387,40 @@ class MainActivity : Activity() {
         val targetReg = FilterEngine.regDomain(host)
         val pageReg = FilterEngine.regDomain(pageHost)
 
-        // 1. Always block known ad / popunder / redirect networks
         if (adsOn() && !isCurrentSitePaused() && targetReg != pageReg && engine.isBlockedHost(host)) {
             blockedPage.incrementAndGet()
             totalBlocked.incrementAndGet()
+            blockedDomainsPage.add(host)
             scheduleShieldUpdate()
             blockedNote(u, true)
             return false
         }
-
         if (!prefs.getBoolean("guard", true)) return true
 
         val now = SystemClock.uptimeMillis()
-
-        // 2. Always allow same-site navigation, explicitly allowed sites, or active user nav window
-        if (now < userNavUntil || pageReg.isEmpty() || targetReg == pageReg || allowedSites.contains(targetReg)) {
-            return true
-        }
+        if (now < userNavUntil || pageReg.isEmpty() || targetReg == pageReg || allowedSites.contains(targetReg)) return true
 
         val recent = now - lastTapTime < 3500
-
-        // 3. On search engines, clicking a search result always opens the destination site
         if (pageReg in SEARCH_ENGINES && (recent || gesture)) {
             userNavUntil = now + 6000
             return true
         }
-
-        // 4. Matching <a href> click
-        val unwrappedTap = if (lastTapHref.isEmpty()) null else unwrapRedirect(Uri.parse(lastTapHref))
-        val linkHost = unwrappedTap?.host ?: ""
+        val linkHost = if (lastTapHref.isEmpty()) "" else (unwrapRedirect(Uri.parse(lastTapHref)).host ?: "")
         if (recent && linkHost.isNotEmpty() && FilterEngine.regDomain(linkHost) == targetReg) {
             userNavUntil = now + 6000
             return true
         }
-
-        // 5. Suspicious click leading to an unrelated unknown site
         if (recent && gesture) {
             askUser(u)
             return false
         }
-
-        // 6. Unrequested background auto-redirect
         blockedNote(u, false)
         return false
     }
 
     private fun blockedNote(u: Uri, isAd: Boolean) {
         prefs.edit().putInt("redir", prefs.getInt("redir", 0) + 1).apply()
-        val label = if (isAd) "Blocked ad redirect to " else "Blocked redirect to "
-        runOnUiThread { toast(label + (u.host ?: u.scheme)) }
+        runOnUiThread { toast((if (isAd) "Blocked ad redirect to " else "Blocked redirect to ") + (u.host ?: u.scheme)) }
     }
 
     private fun askUser(u: Uri) = runOnUiThread {
@@ -956,457 +1440,42 @@ class MainActivity : Activity() {
             .show()
     }
 
-    // ---------- Bookmarks & Responsive Home ----------
-    private fun loadBookmarks() {
-        bookmarks.clear()
-        val raw = prefs.getString("bookmarks", null)
-        if (raw != null) {
-            try {
-                val arr = JSONArray(raw)
-                for (i in 0 until arr.length()) {
-                    val o = arr.getJSONObject(i)
-                    bookmarks.add(Bookmark(o.getString("n"), o.getString("u"), o.optString("c", TILE_COLORS[i % TILE_COLORS.size])))
-                }
-            } catch (_: Exception) {
-                bookmarks.clear()
-            }
-        }
-        if (bookmarks.isEmpty()) bookmarks.addAll(DEFAULT_SITES)
+    // ---------- Lifecycle & Remote ----------
+    override fun onResume() {
+        super.onResume()
+        web.onResume()
+        clockTicking = true
+        mainHandler.removeCallbacks(clockRunnable)
+        mainHandler.post(clockRunnable)
     }
 
-    private fun saveBookmarks() {
-        val arr = JSONArray()
-        bookmarks.forEach { b ->
-            arr.put(JSONObject().put("n", b.name).put("u", b.url).put("c", b.color))
-        }
-        prefs.edit().putString("bookmarks", arr.toString()).apply()
+    override fun onPause() {
+        clockTicking = false
+        mainHandler.removeCallbacks(clockRunnable)
+        mainHandler.removeCallbacks(shieldRefreshRunnable)
+        prefs.edit().putInt("total", totalBlocked.get()).apply()
+        web.onPause()
+        super.onPause()
     }
 
-    private fun addCurrentBookmark() {
-        if (home.visibility == View.VISIBLE) {
-            toast("Open a website first to bookmark it")
-            return
-        }
-        val url = web.url ?: return
-        if (bookmarks.any { it.url == url }) {
-            toast("Already on your home screen")
-            return
-        }
-        val rawTitle = (web.title ?: "").trim()
-        val name = if (rawTitle.isNotEmpty()) rawTitle.take(20) else (Uri.parse(url).host?.removePrefix("www.") ?: "Site")
-        val color = TILE_COLORS[bookmarks.size % TILE_COLORS.size]
-        bookmarks.add(Bookmark(name, url, color))
-        saveBookmarks()
-        buildHomeTiles()
-        toast("Pinned \"$name\" to Home")
-    }
-
-    private fun updateClockAndGreeting() {
-        val cal = Calendar.getInstance()
-        val h = cal.get(Calendar.HOUR_OF_DAY)
-        findViewById<TextView>(R.id.greet).text = when {
-            h < 12 -> "Good morning"
-            h < 18 -> "Good afternoon"
-            else -> "Good evening"
-        }
-        clockText.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(cal.time)
-        dateText.text = SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(cal.time)
-    }
-
-    private fun buildHomeTiles() {
-        tilesGrid.removeAllViews()
-        val cols = 4
-        val gap = dp(14)
-        val horizPadding = dp(64)
-        val availWidth = (resources.displayMetrics.widthPixels - horizPadding).coerceAtLeast(dp(600))
-        val tileW = ((availWidth - gap * (cols - 1)) / cols).coerceAtLeast(dp(120))
-        val tileH = (tileW * 0.54f).toInt().coerceIn(dp(92), dp(142))
-
-        bookmarks.forEachIndexed { i, bm ->
-            val col = i % cols
-            val tile = FrameLayout(this).apply {
-                isFocusable = true
-                isClickable = true
-                background = tileBg(bm.color)
-                layoutParams = GridLayout.LayoutParams().apply {
-                    width = tileW
-                    height = tileH
-                    setMargins(0, 0, if (col == cols - 1) 0 else gap, gap)
-                }
-                setOnClickListener { load(bm.url) }
-                setOnLongClickListener {
-                    confirmRemoveBookmark(i)
-                    true
-                }
-                onFocusChangeListener = View.OnFocusChangeListener { v, focused ->
-                    v.animate()
-                        .scaleX(if (focused) 1.05f else 1f)
-                        .scaleY(if (focused) 1.05f else 1f)
-                        .setDuration(140)
-                        .start()
-                    v.elevation = if (focused) dp(8).toFloat() else 0f
-                }
-            }
-            tile.addView(TextView(this).apply {
-                text = bm.name.take(1).uppercase(Locale.getDefault())
-                textSize = 46f
-                setTextColor(Color.parseColor("#44FFFFFF"))
-                setTypeface(null, Typeface.BOLD)
-                layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-                    setMargins(0, dp(0), dp(14), 0)
-                }
-            })
-            val labelBox = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.START).apply {
-                    setMargins(dp(14), 0, dp(14), dp(12))
-                }
-            }
-            labelBox.addView(TextView(this).apply {
-                text = bm.name
-                textSize = 17f
-                maxLines = 1
-                setTextColor(Color.WHITE)
-                setTypeface(null, Typeface.BOLD)
-            })
-            val host = Uri.parse(bm.url).host?.removePrefix("www.") ?: ""
-            if (host.isNotEmpty()) {
-                labelBox.addView(TextView(this).apply {
-                    text = host
-                    textSize = 11f
-                    maxLines = 1
-                    setTextColor(Color.parseColor("#CCFFFFFF"))
-                })
-            }
-            tile.addView(labelBox)
-            tilesGrid.addView(tile)
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_MODERATE) {
+            try { web.clearCache(false) } catch (_: Exception) {}
         }
     }
 
-    private fun confirmRemoveBookmark(index: Int) {
-        val bm = bookmarks.getOrNull(index) ?: return
-        AlertDialog.Builder(this)
-            .setTitle("Remove tile?")
-            .setMessage("Remove \"${bm.name}\" from your home screen?")
-            .setPositiveButton("Remove") { _, _ ->
-                bookmarks.removeAt(index)
-                saveBookmarks()
-                buildHomeTiles()
-                if (tilesGrid.childCount > 0) tilesGrid.getChildAt(0).requestFocus()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun tileBg(hex: String): StateListDrawable {
-        val base = try { Color.parseColor(hex) } catch (_: Exception) { Color.parseColor("#2E4368") }
-        val dark = Color.argb(
-            255,
-            (Color.red(base) * 0.60f).toInt(),
-            (Color.green(base) * 0.60f).toInt(),
-            (Color.blue(base) * 0.60f).toInt()
-        )
-        fun card(strokeColor: Int, strokeDp: Float) = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(base, dark)
-        ).apply {
-            cornerRadius = dp(18).toFloat()
-            setStroke((strokeDp * resources.displayMetrics.density).toInt(), strokeColor)
-        }
-        return StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), card(getColor(R.color.accent), 3f))
-            addState(intArrayOf(), card(Color.parseColor("#33FFFFFF"), 1f))
-        }
-    }
-
-    private fun showHome() {
-        findBar.visibility = View.GONE
-        home.visibility = View.VISIBLE
-        web.visibility = View.GONE
-        cursor.visibility = View.GONE
-        tabs.getOrNull(activeTab)?.let {
-            it.title = "Home"
-            it.url = ""
-        }
-        updateClockAndGreeting()
-        updateShield()
-        updateNavButtons()
-        if (tilesGrid.childCount > 0) {
-            tilesGrid.getChildAt(0).requestFocus()
-        } else {
-            urlBar.requestFocus()
-        }
-    }
-
-    private fun load(input: String) {
-        val q = input.trim()
-        if (q.isEmpty()) return
-        val u = when {
-            q.startsWith("http://") || q.startsWith("https://") -> q
-            !q.contains(" ") && q.contains(".") -> "https://$q"
-            else -> "https://duckduckgo.com/?q=" + URLEncoder.encode(q, "UTF-8")
-        }
-        findBar.visibility = View.GONE
-        home.visibility = View.GONE
-        web.visibility = View.VISIBLE
-        userNavUntil = SystemClock.uptimeMillis() + 8000
-        urlBar.setText(u)
-        tabs.getOrNull(activeTab)?.let {
-            it.url = u
-            it.title = Uri.parse(u).host?.removePrefix("www.") ?: u
-        }
-        web.loadUrl(u)
-        web.post {
-            cx = (web.width / 2f).coerceAtLeast(10f)
-            cy = (web.height / 2f).coerceAtLeast(10f)
-            moveCursor()
-        }
-        web.requestFocus()
-        updateNavButtons()
-    }
-
-    private fun setupBar() {
-        backBtn.setOnClickListener { goBack() }
-        forwardBtn.setOnClickListener {
-            if (home.visibility != View.VISIBLE && web.canGoForward()) web.goForward()
-        }
-        reloadBtn.setOnClickListener {
-            if (home.visibility != View.VISIBLE) {
-                if (isLoading) web.stopLoading() else web.reload()
-            }
-        }
-        findViewById<ImageButton>(R.id.homeBtn).setOnClickListener { showHome() }
-        tabsBtn.setOnClickListener { showTabsDialog() }
-        findViewById<ImageButton>(R.id.bookmarkBtn).setOnClickListener { addCurrentBookmark() }
-        findViewById<ImageButton>(R.id.gear).setOnClickListener { openPanel() }
-        shield.setOnClickListener { setAds(!adsOn()) }
-        urlBar.setOnEditorActionListener { v, a, _ ->
-            if (a == EditorInfo.IME_ACTION_GO || a == EditorInfo.IME_NULL) {
-                load(v.text.toString())
-                true
-            } else {
-                false
-            }
-        }
-    }
-
-    private fun goBack() {
-        if (home.visibility != View.VISIBLE && web.canGoBack()) {
-            web.goBack()
-        } else {
-            showHome()
-        }
-    }
-
-    private fun setAds(on: Boolean) {
-        prefs.edit().putBoolean("ads", on).apply()
-        swAds.isChecked = on
-        updateShield()
-        toast(if (on) "Ad blocking on" else "Ad blocking off")
-    }
-
-    // ---------- Settings Drawer ----------
-    private fun setupSettings() {
-        val rg = findViewById<RadioGroup>(R.id.rg)
-        selectedDns = prefs.getInt("dnsIdx", 0).coerceIn(0, DNS.lastIndex)
-        DNS.forEachIndexed { i, (name, _) ->
-            rg.addView(RadioButton(this).apply {
-                id = 1000 + i
-                text = name
-                textSize = 14f
-                setTextColor(getColor(R.color.ink))
-                background = resources.getDrawable(R.drawable.key_bg, theme)
-                setPadding(dp(16), 0, dp(16), 0)
-                layoutParams = RadioGroup.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(6) }
-                isChecked = i == selectedDns
-            })
-        }
-        custom.setText(prefs.getString("custom", ""))
-        custom.visibility = if (DNS[selectedDns].second == "custom") View.VISIBLE else View.GONE
-        rg.setOnCheckedChangeListener { _, id ->
-            selectedDns = (id - 1000).coerceIn(0, DNS.lastIndex)
-            custom.visibility = if (DNS[selectedDns].second == "custom") View.VISIBLE else View.GONE
-        }
-
-        findViewById<Button>(R.id.openTabs).setOnClickListener { showTabsDialog() }
-        findViewById<Button>(R.id.openHistory).setOnClickListener { showHistoryDialog() }
-        findViewById<Button>(R.id.openFind).setOnClickListener { openFindBar() }
-
-        swAds.isChecked = adsOn()
-        swCos.isChecked = prefs.getBoolean("cos", true)
-        swGuard.isChecked = prefs.getBoolean("guard", true)
-        swDesktop.isChecked = desktopMode()
-
-        swAds.setOnCheckedChangeListener { _, on -> if (on != adsOn()) setAds(on) }
-        swSite.setOnCheckedChangeListener { _, paused ->
-            val reg = FilterEngine.regDomain(pageHost)
-            if (reg.isNotEmpty()) {
-                if (paused) pausedSites.add(reg) else pausedSites.remove(reg)
-                prefs.edit().putStringSet("pausedSites", HashSet(pausedSites)).apply()
-                updateShield()
-            }
-        }
-        swCos.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("cos", on).apply() }
-        swGuard.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("guard", on).apply() }
-        swDesktop.setOnCheckedChangeListener { _, on ->
-            prefs.edit().putBoolean("desktop", on).apply()
-            web.settings.userAgentString = activeUa()
-            if (home.visibility != View.VISIBLE) web.reload()
-            toast(if (on) "Desktop site mode on" else "Mobile site mode on")
-        }
-
-        updateZoomUi()
-        findViewById<Button>(R.id.zoomOut).setOnClickListener { changeZoom(-10) }
-        findViewById<Button>(R.id.zoomIn).setOnClickListener { changeZoom(10) }
-
-        findViewById<Button>(R.id.update).setOnClickListener {
-            toast("Downloading filter lists…")
-            loadLists(true)
-        }
-        findViewById<Button>(R.id.apply).setOnClickListener { applyDns() }
-        findViewById<Button>(R.id.clearCacheBtn).setOnClickListener {
-            web.clearCache(true)
-            cacheDir.deleteRecursively()
-            cacheDir.mkdirs()
-            refreshStorageInfo()
-            toast("Cache cleared")
-        }
-        findViewById<Button>(R.id.clearData).setOnClickListener { clearBrowsingData() }
-        findViewById<Button>(R.id.resetBookmarks).setOnClickListener {
-            bookmarks.clear()
-            bookmarks.addAll(DEFAULT_SITES)
-            saveBookmarks()
-            buildHomeTiles()
-            toast("Default home tiles restored")
-        }
-        findViewById<Button>(R.id.close).setOnClickListener { closePanel() }
-        panelScrim.setOnClickListener { closePanel() }
-
-        grant.text = "To let Prism TV change system Private DNS, run once via ADB:\n" +
-            "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
-    }
-
-    private fun changeZoom(delta: Int) {
-        zoomPercent = (zoomPercent + delta).coerceIn(70, 180)
-        web.settings.textZoom = zoomPercent
-        prefs.edit().putInt("zoom", zoomPercent).apply()
-        updateZoomUi()
-    }
-
-    private fun updateZoomUi() {
-        zoomLabel.text = "$zoomPercent%"
-    }
-
-    private fun clearBrowsingData() {
-        AlertDialog.Builder(this)
-            .setTitle("Clear browsing data?")
-            .setMessage("This will clear cookies, cache, site storage, history, and blocked counters.")
-            .setPositiveButton("Clear") { _, _ ->
-                CookieManager.getInstance().removeAllCookies(null)
-                CookieManager.getInstance().flush()
-                WebStorage.getInstance().deleteAllData()
-                web.clearCache(true)
-                web.clearHistory()
-                cacheDir.deleteRecursively()
-                cacheDir.mkdirs()
-                history.clear()
-                saveHistory()
-                totalBlocked.set(0)
-                blockedPage.set(0)
-                prefs.edit().putInt("total", 0).putInt("redir", 0).apply()
-                refreshStorageInfo()
-                updateShield()
-                updateNavButtons()
-                toast("Browsing data cleared")
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun currentDns(): String = try {
-        val m = Settings.Global.getString(contentResolver, "private_dns_mode") ?: "opportunistic"
-        when (m) {
-            "hostname" -> Settings.Global.getString(contentResolver, "private_dns_specifier") ?: "custom"
-            "off" -> "off"
-            else -> "automatic"
-        }
-    } catch (_: Exception) {
-        "unknown"
-    }
-
-    private fun sanitizeDnsHost(raw: String): String {
-        return raw.trim()
-            .removePrefix("https://")
-            .removePrefix("http://")
-            .substringBefore('/')
-            .trim()
-            .lowercase(Locale.ROOT)
-    }
-
-    private fun applyDns() {
-        val modeVal = DNS[selectedDns].second
-        var hostname = modeVal
-        if (modeVal == "custom") {
-            hostname = sanitizeDnsHost(custom.text.toString())
-            custom.setText(hostname)
-            if (!DNS_HOST_REGEX.matches(hostname)) {
-                toast("Enter a valid DNS hostname (e.g. dns.adguard-dns.com)")
-                return
-            }
-            prefs.edit().putString("custom", hostname).apply()
-        }
-        prefs.edit().putInt("dnsIdx", selectedDns).apply()
+    override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
+        downloader.shutdown()
+        favicons.shutdown()
         try {
-            val cr = contentResolver
-            when {
-                hostname.isEmpty() -> Settings.Global.putString(cr, "private_dns_mode", "opportunistic")
-                hostname == "off" -> Settings.Global.putString(cr, "private_dns_mode", "off")
-                else -> {
-                    Settings.Global.putString(cr, "private_dns_mode", "hostname")
-                    Settings.Global.putString(cr, "private_dns_specifier", hostname)
-                }
-            }
-            grant.visibility = View.GONE
-            toast("DNS applied: ${currentDns()}")
-        } catch (_: SecurityException) {
-            grant.visibility = View.VISIBLE
-            toast("ADB permission required — see instructions in Settings")
-        }
-        dnsState.text = "Current system DNS: ${currentDns()}"
-        updateShield()
+            web.stopLoading()
+            web.destroy()
+        } catch (_: Exception) {}
+        super.onDestroy()
     }
 
-    private fun openPanel() {
-        dnsState.text = "Current system DNS: ${currentDns()}"
-        val reg = FilterEngine.regDomain(pageHost)
-        if (home.visibility != View.VISIBLE && reg.isNotEmpty()) {
-            swSite.visibility = View.VISIBLE
-            swSite.text = "Pause shield on $reg"
-            swSite.isChecked = pausedSites.contains(reg)
-        } else {
-            swSite.visibility = View.GONE
-        }
-        refreshStorageInfo()
-        updateShield()
-        mainContainer.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-        panelScrim.visibility = View.VISIBLE
-        panel.visibility = View.VISIBLE
-        cursor.visibility = View.GONE
-        swAds.requestFocus()
-    }
-
-    private fun closePanel() {
-        panel.visibility = View.GONE
-        panelScrim.visibility = View.GONE
-        mainContainer.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
-        if (home.visibility == View.VISIBLE) {
-            showHome()
-        } else {
-            web.requestFocus()
-        }
-    }
-
-    // ---------- Remote control ----------
     private fun moveCursor() {
         cursor.translationX = cx
         cursor.translationY = cy
@@ -1423,12 +1492,17 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun goBackInWeb() {
+        if (web.canGoBack()) web.goBack() else switchScreen(Screen.HOME)
+    }
+
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (e.keyCode == KeyEvent.KEYCODE_MENU && e.action == KeyEvent.ACTION_DOWN) {
-            if (panel.visibility == View.VISIBLE) closePanel() else urlBar.requestFocus()
+            navRail.visibility = if (navRail.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            if (navRail.visibility == View.VISIBLE) railHome.requestFocus()
             return true
         }
-        if (customView != null || panel.visibility == View.VISIBLE || home.visibility == View.VISIBLE || !web.hasFocus()) {
+        if (customView != null || currentScreen != Screen.BROWSE || !web.hasFocus()) {
             return super.dispatchKeyEvent(e)
         }
         val nav = e.keyCode in listOf(
@@ -1443,19 +1517,20 @@ class MainActivity : Activity() {
         val maxW = (web.width - dp(6)).toFloat().coerceAtLeast(0f)
         val maxH = (web.height - dp(6)).toFloat().coerceAtLeast(0f)
         when (e.keyCode) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> cx = (cx - step).coerceAtLeast(0f)
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                if (cx <= 0f) {
+                    navRail.visibility = View.VISIBLE
+                    railBrowse.requestFocus()
+                    return true
+                }
+                cx = (cx - step).coerceAtLeast(0f)
+            }
             KeyEvent.KEYCODE_DPAD_RIGHT -> cx = (cx + step).coerceAtMost(maxW)
             KeyEvent.KEYCODE_DPAD_UP -> {
                 if (cy <= 0f) {
-                    if (web.canScrollVertically(-1)) {
-                        web.scrollBy(0, (-step * 6).toInt())
-                    } else {
-                        urlBar.requestFocus()
-                        return true
-                    }
-                } else {
-                    cy = (cy - step).coerceAtLeast(0f)
-                }
+                    if (web.canScrollVertically(-1)) web.scrollBy(0, (-step * 6).toInt())
+                    else { urlBar.requestFocus(); return true }
+                } else cy = (cy - step).coerceAtLeast(0f)
             }
             KeyEvent.KEYCODE_DPAD_DOWN -> {
                 if (cy >= maxH) web.scrollBy(0, (step * 6).toInt()) else cy = (cy + step).coerceAtMost(maxH)
@@ -1473,11 +1548,16 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         when {
             customView != null -> web.webChromeClient?.onHideCustomView()
-            panel.visibility == View.VISIBLE -> closePanel()
-            findBar.visibility == View.VISIBLE -> closeFindBar()
-            home.visibility != View.VISIBLE && web.canGoBack() -> web.goBack()
-            home.visibility != View.VISIBLE -> showHome()
+            findBar.visibility == View.VISIBLE -> {
+                findBar.visibility = View.GONE
+                web.clearMatches()
+                web.requestFocus()
+            }
+            currentScreen == Screen.BROWSE && web.canGoBack() -> web.goBack()
+            currentScreen != Screen.HOME -> switchScreen(Screen.HOME)
             else -> super.onBackPressed()
         }
     }
+
+    private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 }

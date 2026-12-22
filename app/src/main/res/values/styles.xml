@@ -1,73 +1,93 @@
 <resources>
-    <color name="bg">#0A0E17</color>
-    <color name="bg_top">#12192B</color>
-    <color name="surface">#141C2E</color>
-    <color name="surface_elevated">#1B253D</color>
-    <color name="surface_focused">#253352</color>
-    <color name="border">#24304A</color>
-    <color name="ink">#F4F6FC</color>
-    <color name="mute">#8E9BB8</color>
-    <color name="accent">#FFB84D</color>
-    <color name="accent_soft">#29FFB84D</color>
-    <color name="good">#3DD68C</color>
-    <color name="good_soft">#243DD68C</color>
-    <color name="warn">#FF6B6B</color>
-    <color name="warn_soft">#24FF6B6B</color>
-    <color name="scrim">#B305080F</color>
+    <!-- Nuvio-inspired OLED Obsidian Palette -->
+    <color name="bg">#070A12</color>
+    <color name="rail">#0B101C</color>
+    <color name="surface">#101726</color>
+    <color name="surface_card">#151E31</color>
+    <color name="surface_elevated">#1B263E</color>
+    <color name="surface_focused">#243454</color>
+    <color name="border">#22FFFFFF</color>
+    <color name="border_subtle">#14FFFFFF</color>
+    <color name="ink">#F5F7FF</color>
+    <color name="mute">#8D9AB8</color>
+    <color name="accent">#38BDF8</color>
+    <color name="accent_alt">#818CF8</color>
+    <color name="accent_soft">#2638BDF8</color>
+    <color name="amber">#FBBF24</color>
+    <color name="good">#34D399</color>
+    <color name="good_soft">#2434D399</color>
+    <color name="warn">#FB7185</color>
+    <color name="warn_soft">#24FB7185</color>
+    <color name="incognito">#A78BFA</color>
+    <color name="incognito_soft">#26A78BFA</color>
+    <color name="scrim">#CC05070D</color>
 
-    <style name="Theme.Lumen" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Prism" parent="Theme.Material3.Dark.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:textColor">@color/ink</item>
+        <item name="colorPrimary">@color/accent</item>
+        <item name="colorSecondary">@color/accent_alt</item>
+        <item name="colorSurface">@color/surface</item>
         <item name="android:colorAccent">@color/accent</item>
-        <item name="android:colorControlActivated">@color/accent</item>
-        <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:windowContentOverlay">@null</item>
     </style>
 
-    <style name="BarIcon" parent="android:Widget.Material.Button">
-        <item name="android:background">@drawable/key_bg</item>
-        <item name="android:minWidth">46dp</item>
-        <item name="android:minHeight">46dp</item>
-        <item name="android:layout_width">46dp</item>
-        <item name="android:layout_height">46dp</item>
-        <item name="android:padding">11dp</item>
-        <item name="android:layout_marginRight">8dp</item>
-        <item name="android:stateListAnimator">@null</item>
-    </style>
-
-    <style name="Key" parent="android:Widget.Material.Button">
-        <item name="android:background">@drawable/key_bg</item>
-        <item name="android:textColor">@color/ink</item>
-        <item name="android:textSize">15sp</item>
-        <item name="android:textAllCaps">false</item>
-        <item name="android:minHeight">46dp</item>
-        <item name="android:minWidth">0dp</item>
-        <item name="android:paddingLeft">16dp</item>
-        <item name="android:paddingRight">16dp</item>
-        <item name="android:layout_marginRight">8dp</item>
-        <item name="android:stateListAnimator">@null</item>
-    </style>
-
-    <style name="PanelSwitch">
+    <style name="RailItem">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">54dp</item>
-        <item name="android:background">@drawable/key_bg</item>
-        <item name="android:paddingLeft">16dp</item>
-        <item name="android:paddingRight">16dp</item>
-        <item name="android:textColor">@color/ink</item>
-        <item name="android:textSize">15sp</item>
-        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:layout_height">46dp</item>
+        <item name="android:layout_marginBottom">6dp</item>
+        <item name="android:background">@drawable/rail_item_bg</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingLeft">12dp</item>
+        <item name="android:paddingRight">12dp</item>
     </style>
 
-    <style name="SectionTitle">
+    <style name="BarIcon">
+        <item name="android:layout_width">40dp</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:layout_marginEnd">6dp</item>
+        <item name="android:background">@drawable/key_bg</item>
+        <item name="android:padding">9dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="ActionPill">
+        <item name="android:layout_height">42dp</item>
+        <item name="android:background">@drawable/key_bg</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingRight">16dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="PrimaryPill" parent="ActionPill">
+        <item name="android:background">@drawable/btn_primary_bg</item>
+        <item name="android:textColor">#050A14</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="SectionLabel">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:textColor">@color/accent</item>
-        <item name="android:textSize">12sp</item>
+        <item name="android:textSize">11sp</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">0.12</item>
+        <item name="android:letterSpacing">0.14</item>
         <item name="android:textAllCaps">true</item>
-        <item name="android:layout_marginTop">20dp</item>
+        <item name="android:layout_marginTop">18dp</item>
         <item name="android:layout_marginBottom">8dp</item>
     </style>
 </resources>
