@@ -9,4 +9,6 @@
     <attr name="ptMute" format="color" />
     <attr name="ptAccent" format="color" />
     <attr name="ptAccentInk" format="color" />
+    <attr name="ptGood" format="color" />
+    <attr name="ptWarn" format="color" />
 </resources>

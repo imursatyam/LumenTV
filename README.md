@@ -14,23 +14,30 @@
 
 ---
 
-**Prism TV v5.0.0** strips away loud gradients and clutter in favor of a **restrained, tvOS / Linear-inspired dark interface** designed for real 10-foot TV viewing, lower RAM usage, and broad compatibility (**Android 5.0 Lollipop through Android 17**).
+**Prism TV v5.1.0** strips away loud gradients and clutter in favor of a **restrained, tvOS / Linear-inspired interface** with **7 Light & Dark themes**, fast browsing controls right on the toolbar, and broad compatibility (**Android 5.0 Lollipop through Android 17**).
 
 > **Using Android 4.x or an ultra-low-RAM TV box?**
 > Install [**Prism TV v3.0.0 (`77 KB`)**](https://github.com/imursatyam/LumenTV/releases/tag/v3.0.0), which uses zero extra libraries.
 
-## What's New in v5.0.0
+## What's New in v5.1.0
 
-- **Restrained TV-first UI:** Flat neutral surfaces, single `1dp` hairline dividers, calm monochrome rail icons, crisp high-contrast D-Pad focus rings, and zero neon/gradient clutter.
-- **5 Built-in Themes:** Switch instantly in **Settings → Appearance**:
+- **7 Built-in Light & Dark Themes** *(Settings → Appearance)*:
+  - **Light (White)** *(pure white, Material 3 Light)*
+  - **Paper (Warm Light)** *(soft reading light theme)*
   - **Carbon** *(default — neutral tvOS charcoal)*
   - **OLED Black** *(true `#000000` for OLED displays)*
   - **Slate** *(GitHub Dark blue-gray)*
   - **Espresso** *(warm cinema charcoal)*
   - **Pine** *(muted forest dark)*
-- **Wider Android TV Compatibility (`minSdk 21`):** Supports **Android 5.0 Lollipop → Android 17** in one APK (covers every official Android TV ever shipped).
-- **Performance & Memory Optimization:** Consolidated all networking (`FaviconCache`, `DownloadEngine`, filter list updates, release checks) into a **single shared `OkHttpClient` singleton**, removed multi-layer radial background overdraw, and kept R8 shrinking enabled (`~1.8 MB`).
-- **Full Browser Feature Set:** Built-in **Downloads Manager** (progress, speed, Cancel/Retry/Delete, direct URL paste, `FileProvider` Open), real cached **favicons**, **Tabs** + **Private/Incognito tabs**, **Search Engine Picker** (DuckDuckGo, Google, Brave, Bing, Startpage), **Voice Search**, **Shield blocked-domain log**, **History search**, **Find in Page**, **Desktop/Mobile UA**, **Auto-hide sidebar**, **Zoom (`70%–180%`)**, **Private DNS**, and **GitHub Releases update checker**.
+- **Shield & Tabs Side-by-Side on the Toolbar:** Live `Shield N` pill directly beside the `Tabs (N)` count button right next to the URL bar — tap to open Shield / Tabs, or **long-press Shield** to toggle protection instantly.
+- **Complete Browser Settings:**
+  - **Darken bright websites** toggle (force-dark CSS while preserving images/videos)
+  - **Cursor speed** picker (`Slow` / `Normal` / `Fast`)
+  - **JavaScript**, **Third-party cookies**, **Block images (Data Saver)**, **Confirm before downloading**, and **Reset zoom**
+  - **Paused sites manager** inside Shield to inspect or resume whitelisted domains
+  - **Reset all settings to defaults** (keeps bookmarks, history & downloads)
+- **Wider Android TV Compatibility (`minSdk 21`):** Supports **Android 5.0 Lollipop → Android 17** in one APK.
+- **Performance & Memory Optimization:** Single shared `OkHttpClient` singleton across favicons, downloads, filter updates, and GitHub release checks.
 
 ## Install
 

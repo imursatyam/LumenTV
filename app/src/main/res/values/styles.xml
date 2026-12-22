@@ -1,14 +1,14 @@
 <resources>
-    <!-- Shared Semantic Colors -->
+    <!-- Fallback Semantic Colors -->
     <color name="good">#4ADE80</color>
     <color name="warn">#F87171</color>
-    <color name="incognito">#A78BFA</color>
+    <color name="incognito">#8B5CF6</color>
     <color name="bg">#0E0F12</color>
     <color name="ink">#F4F5F7</color>
     <color name="mute">#8E939E</color>
     <color name="accent">#F4F5F7</color>
 
-    <!-- Base Theme (Carbon — calm tvOS / Linear neutral dark) -->
+    <!-- Base Dark Theme: Carbon -->
     <style name="Theme.Prism" parent="Theme.Material3.Dark.NoActionBar">
         <item name="ptBg">#0E0F12</item>
         <item name="ptRail">#090A0C</item>
@@ -19,6 +19,54 @@
         <item name="ptMute">#8A8F9B</item>
         <item name="ptAccent">#F4F5F7</item>
         <item name="ptAccentInk">#0E0F12</item>
+        <item name="ptGood">#4ADE80</item>
+        <item name="ptWarn">#F87171</item>
+        <item name="android:windowBackground">?attr/ptBg</item>
+        <item name="android:textColor">?attr/ptInk</item>
+        <item name="colorPrimary">?attr/ptAccent</item>
+        <item name="colorSurface">?attr/ptSurface</item>
+        <item name="android:colorAccent">?attr/ptAccent</item>
+        <item name="android:statusBarColor">?attr/ptRail</item>
+        <item name="android:navigationBarColor">?attr/ptRail</item>
+        <item name="android:windowContentOverlay">@null</item>
+    </style>
+
+    <!-- Pure White Light Theme -->
+    <style name="Theme.Prism.Light" parent="Theme.Material3.Light.NoActionBar">
+        <item name="ptBg">#FFFFFF</item>
+        <item name="ptRail">#F3F4F6</item>
+        <item name="ptSurface">#F9FAFB</item>
+        <item name="ptSurfaceHover">#E5E7EB</item>
+        <item name="ptHairline">#D1D5DB</item>
+        <item name="ptInk">#111827</item>
+        <item name="ptMute">#6B7280</item>
+        <item name="ptAccent">#111827</item>
+        <item name="ptAccentInk">#FFFFFF</item>
+        <item name="ptGood">#15803D</item>
+        <item name="ptWarn">#DC2626</item>
+        <item name="android:windowBackground">?attr/ptBg</item>
+        <item name="android:textColor">?attr/ptInk</item>
+        <item name="colorPrimary">?attr/ptAccent</item>
+        <item name="colorSurface">?attr/ptSurface</item>
+        <item name="android:colorAccent">?attr/ptAccent</item>
+        <item name="android:statusBarColor">?attr/ptRail</item>
+        <item name="android:navigationBarColor">?attr/ptRail</item>
+        <item name="android:windowContentOverlay">@null</item>
+    </style>
+
+    <!-- Warm Paper Light Theme -->
+    <style name="Theme.Prism.Paper" parent="Theme.Material3.Light.NoActionBar">
+        <item name="ptBg">#FAF7F2</item>
+        <item name="ptRail">#F0EBE1</item>
+        <item name="ptSurface">#F4EFE6</item>
+        <item name="ptSurfaceHover">#E6DEC9</item>
+        <item name="ptHairline">#D6CCB8</item>
+        <item name="ptInk">#1F1B16</item>
+        <item name="ptMute">#6E655A</item>
+        <item name="ptAccent">#1F1B16</item>
+        <item name="ptAccentInk">#FAF7F2</item>
+        <item name="ptGood">#15803D</item>
+        <item name="ptWarn">#B91C1C</item>
         <item name="android:windowBackground">?attr/ptBg</item>
         <item name="android:textColor">?attr/ptInk</item>
         <item name="colorPrimary">?attr/ptAccent</item>
@@ -35,14 +83,14 @@
         <item name="ptRail">#050505</item>
         <item name="ptSurface">#111111</item>
         <item name="ptSurfaceHover">#1E1E1E</item>
-        <item name="ptHairline">#222222</item>
+        <item name="ptHairline">#242424</item>
         <item name="ptInk">#FFFFFF</item>
         <item name="ptMute">#8A8A8A</item>
         <item name="ptAccent">#FFFFFF</item>
         <item name="ptAccentInk">#000000</item>
     </style>
 
-    <!-- Slate (calm GitHub Dark neutral blue-gray) -->
+    <!-- Slate (blue-gray dark) -->
     <style name="Theme.Prism.Slate" parent="Theme.Prism">
         <item name="ptBg">#0D1117</item>
         <item name="ptRail">#090C10</item>
@@ -55,7 +103,7 @@
         <item name="ptAccentInk">#0D1117</item>
     </style>
 
-    <!-- Espresso (warm cinema charcoal) -->
+    <!-- Espresso (warm dark charcoal) -->
     <style name="Theme.Prism.Espresso" parent="Theme.Prism">
         <item name="ptBg">#12100E</item>
         <item name="ptRail">#0C0A09</item>
@@ -81,7 +129,7 @@
         <item name="ptAccentInk">#080C0A</item>
     </style>
 
-    <!-- Minimalist Component Styles -->
+    <!-- Component Styles -->
     <style name="RailItem">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">42dp</item>
@@ -96,11 +144,11 @@
     </style>
 
     <style name="BarIcon">
-        <item name="android:layout_width">38dp</item>
-        <item name="android:layout_height">38dp</item>
+        <item name="android:layout_width">36dp</item>
+        <item name="android:layout_height">36dp</item>
         <item name="android:layout_marginEnd">6dp</item>
         <item name="android:background">@drawable/key_bg</item>
-        <item name="android:padding">9dp</item>
+        <item name="android:padding">8dp</item>
         <item name="android:scaleType">fitCenter</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>

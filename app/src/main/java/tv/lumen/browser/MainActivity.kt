@@ -66,18 +66,33 @@ class MainActivity : AppCompatActivity() {
     enum class Screen { HOME, BROWSE, TABS, DOWNLOADS, HISTORY, SHIELD, SETTINGS }
 
     companion object {
-        const val APP_VERSION = "5.0.0"
+        const val APP_VERSION = "5.1.0"
         const val MAX_TABS = 8
         const val MAX_HISTORY = 120
         const val AUTO_UPDATE_MS = 7L * 24 * 60 * 60 * 1000
 
         val THEMES = listOf(
-            "Carbon (Default)" to R.style.Theme_Prism,
+            "Carbon (Dark)" to R.style.Theme_Prism,
+            "Light (White)" to R.style.Theme_Prism_Light,
+            "Paper (Warm Light)" to R.style.Theme_Prism_Paper,
             "OLED Black" to R.style.Theme_Prism_Oled,
-            "Slate" to R.style.Theme_Prism_Slate,
-            "Espresso" to R.style.Theme_Prism_Espresso,
-            "Pine" to R.style.Theme_Prism_Pine
+            "Slate (Blue-Gray Dark)" to R.style.Theme_Prism_Slate,
+            "Espresso (Warm Dark)" to R.style.Theme_Prism_Espresso,
+            "Pine (Forest Dark)" to R.style.Theme_Prism_Pine
         )
+
+        val CURSOR_SPEEDS = listOf(
+            "Slow" to (22f to 46f),
+            "Normal" to (36f to 76f),
+            "Fast" to (58f to 116f)
+        )
+
+        const val DARK_WEB_JS =
+            "(function(){if(document.getElementById('prism-dark'))return;" +
+                "var s=document.createElement('style');s.id='prism-dark';" +
+                "s.textContent='html{filter:invert(0.9) hue-rotate(180deg)!important;background:#111!important}" +
+                "img,video,picture,canvas,svg,iframe{filter:invert(1) hue-rotate(180deg)!important}';" +
+                "(document.head||document.documentElement).appendChild(s);})();"
 
         val SEARCH_PRESETS = listOf(
             SearchEnginePreset("DuckDuckGo", "https://duckduckgo.com/?q="),
@@ -232,6 +247,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var backBtn: ImageButton
     private lateinit var forwardBtn: ImageButton
     private lateinit var reloadBtn: ImageButton
+    private lateinit var topShieldBtn: Button
+    private lateinit var topTabsBtn: Button
     private lateinit var progress: ProgressBar
     private lateinit var findBar: View
     private lateinit var findInput: EditText
@@ -258,15 +275,22 @@ class MainActivity : AppCompatActivity() {
     // Views — Shield & Settings
     private lateinit var shieldSummary: TextView
     private lateinit var blockedLogText: TextView
+    private lateinit var managePausedBtn: Button
     private lateinit var swAds: Switch
     private lateinit var swSite: Switch
     private lateinit var swCos: Switch
     private lateinit var swGuard: Switch
+    private lateinit var swDarkWeb: Switch
     private lateinit var swDesktop: Switch
     private lateinit var swAutoHide: Switch
     private lateinit var swRestoreTabs: Switch
+    private lateinit var swAskDownload: Switch
+    private lateinit var swJs: Switch
+    private lateinit var swThirdCookies: Switch
+    private lateinit var swBlockImages: Switch
     private lateinit var pickThemeBtn: Button
     private lateinit var pickSearchBtn: Button
+    private lateinit var pickCursorSpeedBtn: Button
     private lateinit var zoomLabel: TextView
     private lateinit var dnsStateText: TextView
     private lateinit var dnsGrantHint: TextView
@@ -327,6 +351,17 @@ class MainActivity : AppCompatActivity() {
     private fun desktopMode() = prefs.getBoolean("desktop", true)
     private fun autoHideRail() = prefs.getBoolean("autoHideRail", false)
     private fun restoreTabsOnLaunch() = prefs.getBoolean("restoreTabs", true)
+    private fun darkWebOn() = prefs.getBoolean("darkWeb", false)
+    private fun askDownloadOn() = prefs.getBoolean("askDownload", true)
+    private fun jsOn() = prefs.getBoolean("jsEnabled", true)
+    private fun thirdCookiesOn() = prefs.getBoolean("thirdCookies", true)
+    private fun blockImagesOn() = prefs.getBoolean("blockImages", false)
+    private fun cursorSpeedPair() = CURSOR_SPEEDS[prefs.getInt("cursorSpeed", 1).coerceIn(0, CURSOR_SPEEDS.lastIndex)]
+    private fun themeColor(attrRes: Int): Int {
+        val tv = android.util.TypedValue()
+        theme.resolveAttribute(attrRes, tv, true)
+        return tv.data
+    }
     private fun searchPreset(): SearchEnginePreset = SEARCH_PRESETS[prefs.getInt("searchIdx", 0).coerceIn(0, SEARCH_PRESETS.lastIndex)]
     private fun activeUa() = if (desktopMode()) UA_DESKTOP else UA_MOBILE
     private fun isIncognito() = tabs.getOrNull(activeTab)?.incognito == true
@@ -402,6 +437,8 @@ class MainActivity : AppCompatActivity() {
         backBtn = findViewById(R.id.backBtn)
         forwardBtn = findViewById(R.id.forwardBtn)
         reloadBtn = findViewById(R.id.reloadBtn)
+        topShieldBtn = findViewById(R.id.topShieldBtn)
+        topTabsBtn = findViewById(R.id.topTabsBtn)
         progress = findViewById(R.id.progress)
         findBar = findViewById(R.id.findBar)
         findInput = findViewById(R.id.findInput)
@@ -421,15 +458,22 @@ class MainActivity : AppCompatActivity() {
 
         shieldSummary = findViewById(R.id.shieldSummary)
         blockedLogText = findViewById(R.id.blockedLogText)
+        managePausedBtn = findViewById(R.id.managePausedBtn)
         swAds = findViewById(R.id.swAds)
         swSite = findViewById(R.id.swSite)
         swCos = findViewById(R.id.swCos)
         swGuard = findViewById(R.id.swGuard)
+        swDarkWeb = findViewById(R.id.swDarkWeb)
         swDesktop = findViewById(R.id.swDesktop)
         swAutoHide = findViewById(R.id.swAutoHide)
         swRestoreTabs = findViewById(R.id.swRestoreTabs)
+        swAskDownload = findViewById(R.id.swAskDownload)
+        swJs = findViewById(R.id.swJs)
+        swThirdCookies = findViewById(R.id.swThirdCookies)
+        swBlockImages = findViewById(R.id.swBlockImages)
         pickThemeBtn = findViewById(R.id.pickThemeBtn)
         pickSearchBtn = findViewById(R.id.pickSearchBtn)
+        pickCursorSpeedBtn = findViewById(R.id.pickCursorSpeedBtn)
         zoomLabel = findViewById(R.id.zoomLabel)
         dnsStateText = findViewById(R.id.dnsStateText)
         dnsGrantHint = findViewById(R.id.dnsGrantHint)
@@ -557,7 +601,7 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
         web.settings.apply {
-            javaScriptEnabled = true
+            javaScriptEnabled = jsOn()
             domStorageEnabled = true
             userAgentString = activeUa()
             mediaPlaybackRequiresUserGesture = false
@@ -567,12 +611,13 @@ class MainActivity : AppCompatActivity() {
             useWideViewPort = true
             allowFileAccess = false
             allowContentAccess = false
+            loadsImagesAutomatically = !blockImagesOn()
             cacheMode = WebSettings.LOAD_DEFAULT
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             textZoom = zoomPercent
         }
         web.addJavascriptInterface(Guard(), "LumenGuard")
-        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, thirdCookiesOn())
 
         web.setDownloadListener { url, ua, cd, mime, _ ->
             confirmDownload(url, ua, cd, mime)
@@ -635,6 +680,9 @@ class MainActivity : AppCompatActivity() {
                 v.evaluateJavascript(GUARD_JS, null)
                 if (adsOn() && !isCurrentSitePaused() && prefs.getBoolean("cos", true)) {
                     v.evaluateJavascript(engine.cosmeticJs(pageHost), null)
+                }
+                if (darkWebOn()) {
+                    v.evaluateJavascript(DARK_WEB_JS, null)
                 }
                 if (!url.isNullOrEmpty() && url.startsWith("http")) {
                     val title = (v.title ?: "").trim().ifEmpty { Uri.parse(url).host ?: url }
@@ -735,6 +783,16 @@ class MainActivity : AppCompatActivity() {
         backBtn.setOnClickListener { goBackInWeb() }
         forwardBtn.setOnClickListener { if (web.canGoForward()) web.goForward() }
         reloadBtn.setOnClickListener { if (isLoading) web.stopLoading() else web.reload() }
+        topShieldBtn.setOnClickListener { switchScreen(Screen.SHIELD) }
+        topShieldBtn.setOnLongClickListener {
+            val next = !adsOn()
+            prefs.edit().putBoolean("ads", next).apply()
+            swAds.isChecked = next
+            updateShieldUi()
+            toast(if (next) "Shield enabled" else "Shield disabled")
+            true
+        }
+        topTabsBtn.setOnClickListener { switchScreen(Screen.TABS) }
         findViewById<ImageButton>(R.id.voiceBtn).setOnClickListener { launchVoiceSearch() }
         findViewById<ImageButton>(R.id.findBtn).setOnClickListener { openFindBar() }
         findViewById<ImageButton>(R.id.starBtn).setOnClickListener { addCurrentBookmark() }
@@ -842,9 +900,14 @@ class MainActivity : AppCompatActivity() {
         swAds.isChecked = adsOn()
         swCos.isChecked = prefs.getBoolean("cos", true)
         swGuard.isChecked = prefs.getBoolean("guard", true)
+        swDarkWeb.isChecked = darkWebOn()
         swDesktop.isChecked = desktopMode()
         swAutoHide.isChecked = autoHideRail()
         swRestoreTabs.isChecked = restoreTabsOnLaunch()
+        swAskDownload.isChecked = askDownloadOn()
+        swJs.isChecked = jsOn()
+        swThirdCookies.isChecked = thirdCookiesOn()
+        swBlockImages.isChecked = blockImagesOn()
 
         swAds.setOnCheckedChangeListener { _, on ->
             prefs.edit().putBoolean("ads", on).apply()
@@ -860,6 +923,10 @@ class MainActivity : AppCompatActivity() {
         }
         swCos.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("cos", on).apply() }
         swGuard.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("guard", on).apply() }
+        swDarkWeb.setOnCheckedChangeListener { _, on ->
+            prefs.edit().putBoolean("darkWeb", on).apply()
+            if (!web.url.isNullOrEmpty()) web.reload()
+        }
         swDesktop.setOnCheckedChangeListener { _, on ->
             prefs.edit().putBoolean("desktop", on).apply()
             web.settings.userAgentString = activeUa()
@@ -868,15 +935,40 @@ class MainActivity : AppCompatActivity() {
         }
         swAutoHide.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("autoHideRail", on).apply() }
         swRestoreTabs.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("restoreTabs", on).apply() }
+        swAskDownload.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("askDownload", on).apply() }
+        swJs.setOnCheckedChangeListener { _, on ->
+            prefs.edit().putBoolean("jsEnabled", on).apply()
+            web.settings.javaScriptEnabled = on
+            if (!web.url.isNullOrEmpty()) web.reload()
+            toast(if (on) "JavaScript enabled" else "JavaScript disabled")
+        }
+        swThirdCookies.setOnCheckedChangeListener { _, on ->
+            prefs.edit().putBoolean("thirdCookies", on).apply()
+            CookieManager.getInstance().setAcceptThirdPartyCookies(web, on)
+        }
+        swBlockImages.setOnCheckedChangeListener { _, on ->
+            prefs.edit().putBoolean("blockImages", on).apply()
+            web.settings.loadsImagesAutomatically = !on
+            if (!web.url.isNullOrEmpty()) web.reload()
+            toast(if (on) "Images blocked (Data Saver)" else "Images enabled")
+        }
 
         findViewById<Button>(R.id.updateListsBtn).setOnClickListener {
             toast("Updating filter lists…")
             loadFilterLists(true)
         }
+        managePausedBtn.setOnClickListener { showPausedSitesDialog() }
         pickThemeBtn.setOnClickListener { showThemeDialog() }
         pickSearchBtn.setOnClickListener { showSearchEngineDialog() }
+        pickCursorSpeedBtn.setOnClickListener { showCursorSpeedDialog() }
         findViewById<Button>(R.id.zoomOutBtn).setOnClickListener { changeZoom(-10) }
         findViewById<Button>(R.id.zoomInBtn).setOnClickListener { changeZoom(10) }
+        findViewById<Button>(R.id.resetZoomBtn).setOnClickListener {
+            zoomPercent = 100
+            web.settings.textZoom = 100
+            prefs.edit().putInt("zoom", 100).apply()
+            zoomLabel.text = "100%"
+        }
         findViewById<Button>(R.id.pickDnsBtn).setOnClickListener { showDnsDialog() }
         findViewById<Button>(R.id.clearCacheBtn).setOnClickListener {
             web.clearCache(true)
@@ -892,8 +984,9 @@ class MainActivity : AppCompatActivity() {
             bookmarks.addAll(DEFAULT_SITES)
             saveBookmarks()
             bookmarksAdapter.notifyDataSetChanged()
-            toast("Quick Access tiles reset")
+            toast("Pinned sites reset")
         }
+        findViewById<Button>(R.id.resetSettingsBtn).setOnClickListener { confirmResetSettings() }
         findViewById<Button>(R.id.checkUpdateBtn).setOnClickListener { checkForUpdates(silent = false) }
         dnsGrantHint.text = "Grant once via ADB to switch system Private DNS:\nadb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS"
     }
@@ -902,6 +995,7 @@ class MainActivity : AppCompatActivity() {
         val themeIdx = prefs.getInt("themeIdx", 0).coerceIn(0, THEMES.lastIndex)
         pickThemeBtn.text = "Theme: ${THEMES[themeIdx].first}"
         pickSearchBtn.text = "Search engine: ${searchPreset().name}"
+        pickCursorSpeedBtn.text = "Cursor speed: ${cursorSpeedPair().first}"
         zoomLabel.text = "$zoomPercent%"
         dnsStateText.text = "Current system DNS: ${currentDns()}"
         Thread {
@@ -916,6 +1010,65 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         }.start()
+    }
+
+    private fun showPausedSitesDialog() {
+        if (pausedSites.isEmpty()) {
+            toast("No paused sites")
+            return
+        }
+        val list = pausedSites.toList().sorted()
+        AlertDialog.Builder(this)
+            .setTitle("Paused sites (${list.size})")
+            .setItems(list.toTypedArray()) { _, idx ->
+                val domain = list[idx]
+                pausedSites.remove(domain)
+                prefs.edit().putStringSet("pausedSites", HashSet(pausedSites)).apply()
+                updateShieldUi()
+                toast("Shield resumed on $domain")
+            }
+            .setNeutralButton("Resume all") { _, _ ->
+                pausedSites.clear()
+                prefs.edit().putStringSet("pausedSites", emptySet()).apply()
+                updateShieldUi()
+                toast("Shield resumed on all sites")
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showCursorSpeedDialog() {
+        val names = CURSOR_SPEEDS.map { it.first }.toTypedArray()
+        val cur = prefs.getInt("cursorSpeed", 1).coerceIn(0, CURSOR_SPEEDS.lastIndex)
+        AlertDialog.Builder(this)
+            .setTitle("Cursor speed")
+            .setSingleChoiceItems(names, cur) { d, idx ->
+                prefs.edit().putInt("cursorSpeed", idx).apply()
+                pickCursorSpeedBtn.text = "Cursor speed: ${CURSOR_SPEEDS[idx].first}"
+                d.dismiss()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun confirmResetSettings() {
+        AlertDialog.Builder(this)
+            .setTitle("Reset all settings?")
+            .setMessage("Restores default theme, search engine, zoom, cursor speed, and privacy toggles. Bookmarks and downloads are kept.")
+            .setPositiveButton("Reset") { _, _ ->
+                val savedBm = prefs.getString("bookmarks", null)
+                val savedHist = prefs.getString("history", null)
+                val savedTabs = prefs.getString("tabs", null)
+                prefs.edit().clear().apply {
+                    if (savedBm != null) putString("bookmarks", savedBm)
+                    if (savedHist != null) putString("history", savedHist)
+                    if (savedTabs != null) putString("tabs", savedTabs)
+                }.apply()
+                pausedSites.clear()
+                recreate()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun showThemeDialog() {
@@ -1037,6 +1190,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun confirmDownload(url: String, ua: String, cd: String?, mime: String?) {
+        if (!askDownloadOn()) {
+            downloader.enqueue(url, ua, cd, mime)
+            toast("Download started")
+            switchScreen(Screen.DOWNLOADS)
+            return
+        }
         val host = Uri.parse(url).host ?: "website"
         AlertDialog.Builder(this)
             .setTitle("Download file?")
@@ -1102,7 +1261,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateBadges() {
-        railTabsBadge.text = tabs.size.toString()
+        val tabStr = tabs.size.toString()
+        railTabsBadge.text = tabStr
+        topTabsBtn.text = tabStr
         railShieldBadge.text = blockedPage.get().toString()
     }
 
@@ -1115,10 +1276,23 @@ class MainActivity : AppCompatActivity() {
         val on = adsOn()
         val paused = isCurrentSitePaused()
         val count = blockedPage.get()
-        railShieldBadge.text = if (!on || paused) "OFF" else count.toString()
-        railShieldBadge.setTextColor(androidx.core.content.ContextCompat.getColor(this, if (on && !paused) R.color.good else R.color.warn))
+        val active = on && !paused
+        val badgeColor = themeColor(if (active) R.attr.ptGood else R.attr.ptWarn)
+
+        railShieldBadge.text = if (!active) "OFF" else count.toString()
+        railShieldBadge.setTextColor(badgeColor)
+
+        topShieldBtn.text = when {
+            !on -> "Shield Off"
+            paused -> "Paused"
+            else -> "Shield $count"
+        }
+        topShieldBtn.setTextColor(badgeColor)
+
+        managePausedBtn.text = "Paused sites (${pausedSites.size})"
+
         shieldSummary.text = "${if (on) "Shield ON" else "Shield OFF"}  •  ${engine.count()} rules  •  ${totalBlocked.get()} blocked total"
-        shieldSummary.setTextColor(androidx.core.content.ContextCompat.getColor(this, if (on) R.color.good else R.color.warn))
+        shieldSummary.setTextColor(badgeColor)
 
         val reg = FilterEngine.regDomain(pageHost)
         if (reg.isNotEmpty()) {
@@ -1554,7 +1728,8 @@ class MainActivity : AppCompatActivity() {
         if (!nav) return super.dispatchKeyEvent(e)
         if (e.action != KeyEvent.ACTION_DOWN) return true
 
-        val step = if (e.repeatCount > 4) 76f else 36f
+        val (baseStep, fastStep) = cursorSpeedPair().second
+        val step = if (e.repeatCount > 4) fastStep else baseStep
         val maxW = (web.width - dp(6)).toFloat().coerceAtLeast(0f)
         val maxH = (web.height - dp(6)).toFloat().coerceAtLeast(0f)
         when (e.keyCode) {
