@@ -14,31 +14,26 @@
 
 ---
 
-**Prism TV v6.0.0** strips away loud gradients and clutter in favor of a **restrained, tvOS / Linear-inspired interface** with **7 Light & Dark themes**, hardened WebView security, fast browsing controls right on the toolbar, and broad compatibility (**Android 5.0 Lollipop through Android 17**).
+**Prism TV v6.1.0** strips away loud gradients and clutter in favor of a **restrained, tvOS / Linear-inspired interface** with **7 Light & Dark themes**, hardened WebView security, live tab previews, quick Shield popup, clean Exit shutdown, and broad compatibility (**Android 5.0 Lollipop through Android 17**).
 
 > **Using Android 4.x or an ultra-low-RAM TV box?**
 > Install [**Prism TV v3.0.0 (`77 KB`)**](https://github.com/imursatyam/LumenTV/releases/tag/v3.0.0), which uses zero extra libraries.
 
-## What's New in v6.0.0
+## What's New in v6.1.0 (Final Release)
 
-- **4 Core Security Fixes:**
-  - `RedirectGuard` validates the *actual* URL host being loaded and blocks unwrapped redirect destinations matching the blocklist (with JUnit tests).
-  - Removed the `LumenGuard` JavaScript bridge (`addJavascriptInterface`); taps are recorded natively via `WebView.hitTestResult`.
-  - Private tabs force `LOAD_NO_CACHE`, disable cookies & third-party cookies, clear cache on close, never persist URLs, and explain WebView's shared-process storage limits.
-  - `GUARD_JS` respects both Shield off and per-site pause.
-- **Hardened WebView & Downloads:** `allowBackup="false"`, disabled file/universal file access, disabled geolocation, `MIXED_CONTENT_NEVER_ALLOW`, third-party cookies off by default, denies `onPermissionRequest`, clearer SSL certificate error reasons, and download filename/URL sanitization.
-- **Fixed Solid White Buttons Bug:** Custom toolbar and zoom buttons render cleanly across all 7 themes (`Light`, `Paper`, `Carbon`, `OLED Black`, `Slate`, `Espresso`, `Pine`).
-- **Shield Icon Pill & Active Sidebar:** Compact shield icon + blocked count pill tinted by protection state, left-edge active indicator bar on the sidebar, and **auto-hide sidebar ON by default**.
-- **Inline Floating Zoom Bar:** Open **Zoom (N%)** from the 3-dot menu (`⋮`) to adjust `−  100%  +  Reset  ×` repeatedly without reopening the menu.
-- **Wider Android TV Compatibility (`minSdk 21`):** Supports **Android 5.0 Lollipop → Android 17** in one APK.
+- **Shield Popup:** Tap the toolbar **Shield icon pill** or select **Shield** from the 3-dot menu (`⋮`) for instant global toggle, per-site pause/resume, **Update Shield filters**, rule count, and last-updated timestamp.
+- **Exit Confirmation & Full Background Shutdown:** **Exit Prism TV** (3-dot menu or Back on Home) asks before exiting and cleanly cancels active downloads, stops background executors, cancels shared OkHttp calls, clears private tab cache, recycles previews, destroys `WebView`, and removes the task.
+- **Live Tab Previews:** Real lightweight `320×180` thumbnails in the Tabs grid (in-memory only, recycled on close/exit).
+- **Updated Shield Blocklists:** Added **HaGeZi Pop-up Ads** and **HaGeZi Light** lists alongside uBlock Origin, EasyList, EasyPrivacy, and Peter Lowe's list, plus expanded built-in ad/redirect/tracker domains.
+- **Hardened Security & Modern UI:** Includes all `v6.0.0` security fixes (`RedirectGuard` with JUnit tests, removed `LumenGuard` JS bridge, private tab isolation, `GUARD_JS` gating), inline floating Zoom bar, fixed button contrast across all 7 themes, and auto-hide sidebar ON by default.
 
 ## Install
 
-1. **Android 5.0 – 17 (recommended):** Download `PrismTV-v6.0.0.apk` from [**Latest Release**](https://github.com/imursatyam/LumenTV/releases/latest).
+1. **Android 5.0 – 17 (recommended):** Download `PrismTV-v6.1.0.apk` from [**Latest Release**](https://github.com/imursatyam/LumenTV/releases/latest).
 2. **Very old / Android 4.x TVs:** Download `PrismTV-v3.0.0.apk` (`77 KB`) from [**v3.0.0 Release**](https://github.com/imursatyam/LumenTV/releases/tag/v3.0.0).
 3. Sideload via ADB or your TV file manager:
    ```bash
-   adb install -r PrismTV-v6.0.0.apk
+   adb install -r PrismTV-v6.1.0.apk
    ```
 4. *(Optional)* Enable in-app system Private DNS switching:
    ```bash

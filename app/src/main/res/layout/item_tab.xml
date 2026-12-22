@@ -54,6 +54,31 @@
         android:orientation="vertical"
         android:padding="6dp">
 
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="96dp"
+            android:layout_marginBottom="8dp"
+            android:background="?attr/ptSurfaceHover">
+
+            <ImageView
+                android:id="@+id/tabPreview"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="Tab preview"
+                android:scaleType="centerCrop" />
+
+            <TextView
+                android:id="@+id/tabPreviewEmpty"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:letterSpacing="0.06"
+                android:text="NEW TAB"
+                android:textColor="?attr/ptMute"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </FrameLayout>
+
         <TextView
             android:id="@+id/tabTitle"
             android:layout_width="match_parent"

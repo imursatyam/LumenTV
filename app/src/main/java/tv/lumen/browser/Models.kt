@@ -5,7 +5,8 @@ data class Bookmark(val name: String, val url: String)
 data class TabItem(
     var title: String,
     var url: String,
-    val incognito: Boolean = false
+    val incognito: Boolean = false,
+    var preview: android.graphics.Bitmap? = null
 )
 
 data class HistoryEntry(

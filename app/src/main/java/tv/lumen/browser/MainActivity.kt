@@ -65,7 +65,7 @@ class MainActivity : AppCompatActivity() {
     enum class Screen { HOME, BROWSE, TABS, DOWNLOADS, HISTORY, SHIELD, SETTINGS }
 
     companion object {
-        const val APP_VERSION = "6.0.0"
+        const val APP_VERSION = "6.1.0"
         const val MAX_TABS = 8
         const val MAX_HISTORY = 120
         const val AUTO_UPDATE_MS = 7L * 24 * 60 * 60 * 1000
@@ -134,7 +134,9 @@ class MainActivity : AppCompatActivity() {
             "https://ublockorigin.github.io/uAssets/filters/filters.txt",
             "https://easylist.to/easylist/easylist.txt",
             "https://easylist.to/easylist/easyprivacy.txt",
-            "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext"
+            "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=0&mimetype=plaintext",
+            "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/popupads.txt",
+            "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/light.txt"
         )
 
         val SEARCH_ENGINES = setOf(
@@ -161,7 +163,11 @@ class MainActivity : AppCompatActivity() {
                 "a.exosrv.com main.exosrv.com ads.exosrv.com go.oclasrv.com oclasrv.com " +
                 "t.co-ad.com popunder.net adskeeper.com adskeeper.co.uk bidgear.com adcash.com " +
                 "onclckmn.com onclckbnr.com onclckvd.com onclckinpg.com pemsrv.com tsyndicate.com " +
-                "juicyads.io mybestmv.com d1v5ir2lpwr8os.cloudfront.net"
+                "juicyads.io mybestmv.com d1v5ir2lpwr8os.cloudfront.net " +
+                "ad-delivery.net adsafeprotected.com doubleverify.com chartboost.com ironsrc.com " +
+                "vungle.com fyber.com tapjoy.com mopub.com inmobi.com startappservice.com " +
+                "histats.com statcounter.com yandex.ru mc.yandex.ru an.yandex.ru " +
+                "adtrafficquality.google fundingchoicesmessages.google.com"
             ).split(" ").toSet()
 
         // Pure DOM/CSS overlay cleaner — zero JavaScript bridge callbacks into native code
@@ -301,6 +307,8 @@ class MainActivity : AppCompatActivity() {
     // State
     private var currentScreen = Screen.HOME
     private var updatingSiteSwitch = false
+    @Volatile private var isExiting = false
+    private var cleanedUp = false
     private var lastDlCount = -1
     @Volatile private var engine = FilterEngine()
     @Volatile private var pageHost = ""
@@ -526,6 +534,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun switchScreen(screen: Screen) {
+        if (currentScreen == Screen.BROWSE && screen != Screen.BROWSE) {
+            captureActiveTabPreview()
+        }
         currentScreen = screen
         browseContainer.visibility = if (screen == Screen.BROWSE) View.VISIBLE else View.GONE
         screenHome.visibility = if (screen == Screen.HOME) View.VISIBLE else View.GONE
@@ -583,6 +594,7 @@ class MainActivity : AppCompatActivity() {
             activeIndexProvider = { activeTab },
             favicons = favicons,
             onOpen = { idx ->
+                if (currentScreen == Screen.BROWSE) captureActiveTabPreview()
                 activeTab = idx
                 updateBadges()
                 applyPrivacyModeForActiveTab()
@@ -591,8 +603,13 @@ class MainActivity : AppCompatActivity() {
             },
             onClose = { idx ->
                 if (tabs.size > 1) {
-                    val wasPrivate = tabs[idx].incognito
-                    tabs.removeAt(idx)
+                    val closed = tabs.removeAt(idx)
+                    try {
+                        closed.preview?.takeIf { !it.isRecycled }?.recycle()
+                    } catch (_: Exception) {
+                    }
+                    closed.preview = null
+                    val wasPrivate = closed.incognito
                     activeTab = activeTab.coerceAtMost(tabs.lastIndex)
                     saveTabs()
                     updateBadges()
@@ -745,6 +762,7 @@ class MainActivity : AppCompatActivity() {
                     if (!isIncognito()) recordHistory(title, url)
                 }
                 prefs.edit().putInt("total", totalBlocked.get()).apply()
+                captureActiveTabPreview()
                 updateShieldUi()
                 updateNavButtons()
             }
@@ -864,7 +882,7 @@ class MainActivity : AppCompatActivity() {
         backBtn.setOnClickListener { goBackInWeb() }
         forwardBtn.setOnClickListener { if (web.canGoForward()) web.goForward() }
         reloadBtn.setOnClickListener { if (isLoading) web.stopLoading() else web.reload() }
-        topShieldBtn.setOnClickListener { switchScreen(Screen.SHIELD) }
+        topShieldBtn.setOnClickListener { showShieldPopup() }
         topShieldBtn.setOnLongClickListener {
             val next = !adsOn()
             prefs.edit().putBoolean("ads", next).apply()
@@ -887,30 +905,85 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showShieldPopup() {
+        val on = adsOn()
+        val paused = isCurrentSitePaused()
+        val reg = FilterEngine.regDomain(pageHost)
+        val count = blockedPage.get()
+        val total = totalBlocked.get()
+        val updatedLabel = formatUpdatedTs()
+
+        val statusTitle = when {
+            !on -> "Shield OFF"
+            paused && reg.isNotEmpty() -> "Shield paused on $reg"
+            else -> "Shield ON  •  $count blocked here"
+        }
+
+        val options = ArrayList<String>()
+        val actions = ArrayList<() -> Unit>()
+
+        options.add(if (on) "Turn Shield OFF globally" else "Turn Shield ON globally")
+        actions.add {
+            val next = !adsOn()
+            prefs.edit().putBoolean("ads", next).apply()
+            swAds.isChecked = next
+            updateShieldUi()
+            toast(if (next) "Shield enabled" else "Shield disabled")
+            if (!web.url.isNullOrEmpty()) web.reload()
+        }
+
+        if (reg.isNotEmpty()) {
+            options.add(if (paused) "Resume Shield on $reg" else "Pause Shield on $reg")
+            actions.add {
+                if (paused) pausedSites.remove(reg) else pausedSites.add(reg)
+                savePausedSites()
+                updateShieldUi()
+                toast(if (paused) "Shield resumed on $reg" else "Shield paused on $reg")
+                if (!web.url.isNullOrEmpty()) web.reload()
+            }
+        }
+
+        options.add("Update Shield filters (${engine.count()} rules • $updatedLabel)")
+        actions.add { loadFilterLists(true) }
+
+        options.add("Open full Shield panel ($total blocked total)")
+        actions.add { switchScreen(Screen.SHIELD) }
+
+        dialogBuilder()
+            .setTitle(statusTitle)
+            .setItems(options.toTypedArray()) { _, which -> actions[which]() }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
     private fun showMoreMenu(anchor: View) {
+        val on = adsOn() && !isCurrentSitePaused()
         val menu = androidx.appcompat.widget.PopupMenu(this, anchor)
         menu.menu.add(0, 1, 1, "New tab")
         menu.menu.add(0, 2, 2, "New private tab")
-        menu.menu.add(0, 3, 3, "Find in page")
-        menu.menu.add(0, 4, 4, "Zoom  (${zoomPercent}%)")
-        menu.menu.add(0, 5, 5, "Desktop site").apply {
+        menu.menu.add(0, 12, 3, "Shield  (${if (on) "ON • ${blockedPage.get()}" else "OFF"})")
+        menu.menu.add(0, 3, 4, "Find in page")
+        menu.menu.add(0, 4, 5, "Zoom  (${zoomPercent}%)")
+        menu.menu.add(0, 5, 6, "Desktop site").apply {
             isCheckable = true
             isChecked = desktopMode()
         }
-        menu.menu.add(0, 6, 6, "Darken bright sites").apply {
+        menu.menu.add(0, 6, 7, "Darken bright sites").apply {
             isCheckable = true
             isChecked = darkWebOn()
         }
-        menu.menu.add(0, 7, 7, "Downloads")
-        menu.menu.add(0, 8, 8, "History")
-        menu.menu.add(0, 9, 9, "Copy page URL")
-        menu.menu.add(0, 10, 10, if (navRail.visibility == View.VISIBLE) "Hide sidebar" else "Show sidebar")
-        menu.menu.add(0, 11, 11, "Settings")
+        menu.menu.add(0, 7, 8, "Downloads")
+        menu.menu.add(0, 8, 9, "History")
+        menu.menu.add(0, 9, 10, "Copy page URL")
+        menu.menu.add(0, 10, 11, if (navRail.visibility == View.VISIBLE) "Hide sidebar" else "Show sidebar")
+        menu.menu.add(0, 11, 12, "Settings")
+        menu.menu.add(0, 13, 13, "Exit Prism TV")
 
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> createNewTab(false)
                 2 -> createNewTab(true)
+                12 -> showShieldPopup()
                 3 -> openFindBar()
                 4 -> openZoomBar()
                 5 -> {
@@ -938,6 +1011,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 10 -> toggleRail()
                 11 -> switchScreen(Screen.SETTINGS)
+                13 -> confirmExit()
             }
             true
         }
@@ -1393,6 +1467,7 @@ class MainActivity : AppCompatActivity() {
             toast("Maximum $MAX_TABS tabs reached")
             return
         }
+        if (currentScreen == Screen.BROWSE) captureActiveTabPreview()
         tabs.add(TabItem(if (incognito) "Private Tab" else "Home", "", incognito))
         activeTab = tabs.lastIndex
         saveTabs()
@@ -1479,7 +1554,7 @@ class MainActivity : AppCompatActivity() {
 
         managePausedBtn.text = "Paused sites (${pausedSites.size})"
 
-        shieldSummary.text = "${if (on) "Shield ON" else "Shield OFF"}  •  ${engine.count()} rules  •  ${totalBlocked.get()} blocked total"
+        shieldSummary.text = "${if (on) "Shield ON" else "Shield OFF"}  •  ${engine.count()} rules  •  ${totalBlocked.get()} blocked  •  ${formatUpdatedTs()}"
         shieldSummary.setTextColor(badgeColor)
 
         val reg = FilterEngine.regDomain(pageHost)
@@ -1501,6 +1576,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun formatUpdatedTs(): String {
+        val ts = prefs.getLong("listsUpdatedTs", 0L)
+        if (ts <= 0L) return "Built-in rules"
+        return "Updated " + SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(ts))
+    }
+
     private fun updateClockAndGreeting() {
         val cal = Calendar.getInstance()
         val h = cal.get(Calendar.HOUR_OF_DAY)
@@ -1516,18 +1597,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun scheduleShieldUpdate() {
-        if (uiRefreshPending) return
+        if (uiRefreshPending || isExiting) return
         uiRefreshPending = true
         mainHandler.postDelayed(shieldRefreshRunnable, 350L)
     }
 
     // ---------- Filter lists & Update check ----------
     private fun loadFilterLists(force: Boolean) {
+        if (isExiting) return
+        if (force) toast("Updating Shield filters…")
         Thread {
+            if (isExiting) return@Thread
             val lastTs = prefs.getLong("listsUpdatedTs", 0L)
             val stale = System.currentTimeMillis() - lastTs > AUTO_UPDATE_MS
             var ok = 0
             LISTS.forEachIndexed { i, url ->
+                if (isExiting) return@Thread
                 val target = File(filesDir, "list$i.txt")
                 if (force || !target.exists() || target.length() == 0L || stale) {
                     val tmp = File(filesDir, "list$i.tmp")
@@ -1548,6 +1633,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
+            if (isExiting) return@Thread
             if (ok > 0) prefs.edit().putLong("listsUpdatedTs", System.currentTimeMillis()).apply()
             val e = FilterEngine()
             BUILTIN.forEach { e.addHost(it) }
@@ -1558,8 +1644,9 @@ class MainActivity : AppCompatActivity() {
             e.finish()
             engine = e
             runOnUiThread {
+                if (isExiting || isFinishing) return@runOnUiThread
                 updateShieldUi()
-                if (force) toast(if (ok == 0) "Update failed. Check connection." else "Updated $ok lists (${e.count()} rules)")
+                if (force) toast(if (ok == 0) "Update failed. Using ${e.count()} loaded rules." else "Shield updated: $ok/${LISTS.size} lists (${e.count()} rules)")
             }
         }.start()
     }
@@ -1851,14 +1938,86 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        mainHandler.removeCallbacksAndMessages(null)
-        downloader.shutdown()
-        favicons.shutdown()
+        cleanupBackgroundResources()
+        super.onDestroy()
+    }
+
+    private fun captureActiveTabPreview() {
+        if (isExiting) return
+        val tab = tabs.getOrNull(activeTab) ?: return
+        val u = web.url ?: ""
+        if (u.isBlank() || !u.startsWith("http") || web.width <= 0 || web.height <= 0) return
         try {
+            val tw = 320
+            val th = 180
+            val bmp = android.graphics.Bitmap.createBitmap(tw, th, android.graphics.Bitmap.Config.RGB_565)
+            val canvas = android.graphics.Canvas(bmp)
+            val sx = tw.toFloat() / web.width.toFloat()
+            val sy = th.toFloat() / web.height.toFloat()
+            canvas.scale(sx, sy)
+            web.draw(canvas)
+            val old = tab.preview
+            tab.preview = bmp
+            if (old != null && old !== bmp && !old.isRecycled) {
+                old.recycle()
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun confirmExit() {
+        val activeDl = try { downloader.activeCount() } catch (_: Exception) { 0 }
+        val msg = if (activeDl > 0) {
+            "There ${if (activeDl == 1) "is 1 active download" else "are $activeDl active downloads"}.\n\n" +
+                "Exiting will stop all downloads, cancel background tasks, and close Prism TV."
+        } else {
+            "Stop all background tasks and close Prism TV?"
+        }
+        dialogBuilder()
+            .setTitle("Exit Prism TV?")
+            .setMessage(msg)
+            .setPositiveButton("Exit") { _, _ -> exitAppCompletely() }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun exitAppCompletely() {
+        isExiting = true
+        cleanupBackgroundResources()
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                finishAndRemoveTask()
+            } else {
+                finishAffinity()
+            }
+        } catch (_: Exception) {
+            finishAffinity()
+        }
+    }
+
+    private fun cleanupBackgroundResources() {
+        if (cleanedUp) return
+        cleanedUp = true
+        isExiting = true
+        try { mainHandler.removeCallbacksAndMessages(null) } catch (_: Exception) {}
+        try { saveTabs() } catch (_: Exception) {}
+        try { prefs.edit().putInt("total", totalBlocked.get()).commit() } catch (_: Exception) {}
+        try { downloader.shutdown() } catch (_: Exception) {}
+        try { favicons.shutdown() } catch (_: Exception) {}
+        try { Http.shutdown() } catch (_: Exception) {}
+        tabs.forEach { t ->
+            try {
+                t.preview?.takeIf { !it.isRecycled }?.recycle()
+            } catch (_: Exception) {}
+            t.preview = null
+        }
+        try {
+            val hadPrivate = tabs.any { it.incognito }
             web.stopLoading()
+            if (hadPrivate) web.clearCache(false)
+            (web.parent as? ViewGroup)?.removeView(web)
             web.destroy()
         } catch (_: Exception) {}
-        super.onDestroy()
     }
 
     private fun moveCursor() {
@@ -1940,7 +2099,7 @@ class MainActivity : AppCompatActivity() {
             zoomBar.visibility == View.VISIBLE -> closeZoomBar()
             currentScreen == Screen.BROWSE && web.canGoBack() -> web.goBack()
             currentScreen != Screen.HOME -> switchScreen(Screen.HOME)
-            else -> super.onBackPressed()
+            else -> confirmExit()
         }
     }
 

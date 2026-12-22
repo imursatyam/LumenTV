@@ -16,4 +16,12 @@ object Http {
             .followSslRedirects(true)
             .build()
     }
+
+    fun shutdown() {
+        try {
+            client.dispatcher.cancelAll()
+            client.connectionPool.evictAll()
+        } catch (_: Exception) {
+        }
+    }
 }

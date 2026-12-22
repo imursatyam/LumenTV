@@ -67,6 +67,8 @@ class TabsAdapter(
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val icon: ImageView = v.findViewById(R.id.tabIcon)
         val badge: TextView = v.findViewById(R.id.tabBadge)
+        val preview: ImageView = v.findViewById(R.id.tabPreview)
+        val previewEmpty: TextView = v.findViewById(R.id.tabPreviewEmpty)
         val title: TextView = v.findViewById(R.id.tabTitle)
         val url: TextView = v.findViewById(R.id.tabUrl)
         val openArea: View = v.findViewById(R.id.tabOpenArea)
@@ -84,6 +86,21 @@ class TabsAdapter(
         val ctx = h.itemView.context
         h.title.text = item.title.ifBlank { if (item.incognito) "Private Tab" else "Home" }
         h.url.text = if (item.url.isBlank()) "New Tab" else (Uri.parse(item.url).host?.removePrefix("www.") ?: item.url)
+        val bmp = item.preview
+        if (bmp != null && !bmp.isRecycled) {
+            h.preview.setImageBitmap(bmp)
+            h.preview.visibility = View.VISIBLE
+            h.previewEmpty.visibility = View.GONE
+        } else {
+            h.preview.setImageDrawable(null)
+            h.preview.visibility = View.GONE
+            h.previewEmpty.visibility = View.VISIBLE
+            h.previewEmpty.text = when {
+                item.incognito -> "PRIVATE TAB"
+                item.url.isBlank() -> "NEW TAB"
+                else -> (Uri.parse(item.url).host?.removePrefix("www.") ?: "PAGE").uppercase(Locale.US)
+            }
+        }
         h.badge.text = when {
             item.incognito && isActive -> "PRIVATE • ACTIVE"
             item.incognito -> "PRIVATE"
