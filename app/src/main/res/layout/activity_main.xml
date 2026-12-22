@@ -137,30 +137,46 @@
                     android:textColorHint="?attr/ptMute"
                     android:textSize="13sp" />
 
-                <Button
+                <LinearLayout
                     android:id="@+id/topShieldBtn"
                     android:layout_width="wrap_content"
                     android:layout_height="36dp"
                     android:layout_marginEnd="6dp"
                     android:background="@drawable/key_bg"
-                    android:minWidth="64dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
                     android:paddingLeft="10dp"
-                    android:paddingRight="10dp"
-                    android:singleLine="true"
-                    android:stateListAnimator="@null"
-                    android:text="Shield 0"
-                    android:textAllCaps="false"
-                    android:textColor="?attr/ptGood"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                    android:paddingRight="10dp">
 
-                <Button
+                    <ImageView
+                        android:id="@+id/topShieldIcon"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:src="@drawable/ic_shield"
+                        android:tint="?attr/ptGood" />
+
+                    <TextView
+                        android:id="@+id/topShieldCount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="5dp"
+                        android:singleLine="true"
+                        android:text="0"
+                        android:textColor="?attr/ptInk"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/topTabsBtn"
-                    android:layout_width="38dp"
+                    android:layout_width="36dp"
                     android:layout_height="36dp"
                     android:layout_marginEnd="6dp"
                     android:background="@drawable/key_bg"
                     android:minWidth="0dp"
+                    android:minHeight="0dp"
                     android:padding="0dp"
                     android:singleLine="true"
                     android:stateListAnimator="@null"
@@ -218,6 +234,77 @@
                 <Button android:id="@+id/findPrev" style="@style/ActionPill" android:layout_width="38dp" android:layout_height="34dp" android:layout_marginEnd="4dp" android:paddingLeft="0dp" android:paddingRight="0dp" android:text="▲" />
                 <Button android:id="@+id/findNext" style="@style/ActionPill" android:layout_width="38dp" android:layout_height="34dp" android:layout_marginEnd="6dp" android:paddingLeft="0dp" android:paddingRight="0dp" android:text="▼" />
                 <Button android:id="@+id/findClose" style="@style/ActionPill" android:layout_width="wrap_content" android:layout_height="34dp" android:text="Done" />
+            </LinearLayout>
+
+            <!-- Inline Floating Zoom Bar (stays open for repeated presses) -->
+            <LinearLayout
+                android:id="@+id/zoomBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="end"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="4dp"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/card_bg"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="4dp">
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/zoomBarOut"
+                        style="@style/ActionPill"
+                        android:layout_width="40dp"
+                        android:layout_height="34dp"
+                        android:paddingLeft="0dp"
+                        android:paddingRight="0dp"
+                        android:text="−"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:id="@+id/zoomBarLabel"
+                        android:layout_width="60dp"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="100%"
+                        android:textColor="?attr/ptInk"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/zoomBarIn"
+                        style="@style/ActionPill"
+                        android:layout_width="40dp"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="6dp"
+                        android:paddingLeft="0dp"
+                        android:paddingRight="0dp"
+                        android:text="+"
+                        android:textSize="16sp" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/zoomBarReset"
+                        style="@style/ActionPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="4dp"
+                        android:text="Reset" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/zoomBarClose"
+                        style="@style/ActionPill"
+                        android:layout_width="36dp"
+                        android:layout_height="34dp"
+                        android:paddingLeft="0dp"
+                        android:paddingRight="0dp"
+                        android:text="×"
+                        android:textSize="15sp" />
+                </LinearLayout>
             </LinearLayout>
 
             <FrameLayout
@@ -717,7 +804,7 @@
                     android:background="@drawable/card_bg"
                     android:lineSpacingExtra="3dp"
                     android:padding="14dp"
-                    android:text="Prism TV v5.2.0  ·  Android 5.0–17\nIncludes Light (White), Paper, Carbon, OLED, Slate, Espresso &amp; Pine themes.\nFor Android 4.x or ultra-low-RAM TVs, v3.0.0 (77 KB) remains on GitHub Releases."
+                    android:text="Prism TV v6.0.0  ·  Android 5.0–17\nIncludes Light (White), Paper, Carbon, OLED, Slate, Espresso &amp; Pine themes.\nFor Android 4.x or ultra-low-RAM TVs, v3.0.0 (77 KB) remains on GitHub Releases."
                     android:textColor="?attr/ptMute"
                     android:textSize="11sp" />
             </LinearLayout>

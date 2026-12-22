@@ -72,6 +72,8 @@
         <item name="colorPrimary">?attr/ptAccent</item>
         <item name="colorSurface">?attr/ptSurface</item>
         <item name="android:colorAccent">?attr/ptAccent</item>
+        <item name="materialButtonStyle">@style/Widget.AppCompat.Button</item>
+        <item name="buttonStyle">@style/Widget.AppCompat.Button</item>
         <item name="alertDialogTheme">@style/PrismDialog.Dark</item>
         <item name="dialogTheme">@style/PrismDialog.Dark</item>
         <item name="popupMenuStyle">@style/PrismPopup.Dark</item>
@@ -101,6 +103,8 @@
         <item name="colorPrimary">?attr/ptAccent</item>
         <item name="colorSurface">?attr/ptSurface</item>
         <item name="android:colorAccent">?attr/ptAccent</item>
+        <item name="materialButtonStyle">@style/Widget.AppCompat.Button</item>
+        <item name="buttonStyle">@style/Widget.AppCompat.Button</item>
         <item name="alertDialogTheme">@style/PrismDialog.Light</item>
         <item name="dialogTheme">@style/PrismDialog.Light</item>
         <item name="popupMenuStyle">@style/PrismPopup.Light</item>
@@ -130,6 +134,8 @@
         <item name="colorPrimary">?attr/ptAccent</item>
         <item name="colorSurface">?attr/ptSurface</item>
         <item name="android:colorAccent">?attr/ptAccent</item>
+        <item name="materialButtonStyle">@style/Widget.AppCompat.Button</item>
+        <item name="buttonStyle">@style/Widget.AppCompat.Button</item>
         <item name="alertDialogTheme">@style/PrismDialog.Light</item>
         <item name="dialogTheme">@style/PrismDialog.Light</item>
         <item name="popupMenuStyle">@style/PrismPopup.Light</item>

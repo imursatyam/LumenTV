@@ -22,7 +22,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
-import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
@@ -66,7 +65,7 @@ class MainActivity : AppCompatActivity() {
     enum class Screen { HOME, BROWSE, TABS, DOWNLOADS, HISTORY, SHIELD, SETTINGS }
 
     companion object {
-        const val APP_VERSION = "5.2.0"
+        const val APP_VERSION = "6.0.0"
         const val MAX_TABS = 8
         const val MAX_HISTORY = 120
         const val AUTO_UPDATE_MS = 7L * 24 * 60 * 60 * 1000
@@ -246,12 +245,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var backBtn: ImageButton
     private lateinit var forwardBtn: ImageButton
     private lateinit var reloadBtn: ImageButton
-    private lateinit var topShieldBtn: Button
+    private lateinit var topShieldBtn: LinearLayout
+    private lateinit var topShieldIcon: android.widget.ImageView
+    private lateinit var topShieldCount: TextView
     private lateinit var topTabsBtn: Button
     private lateinit var progress: ProgressBar
     private lateinit var findBar: View
     private lateinit var findInput: EditText
     private lateinit var findCount: TextView
+    private lateinit var zoomBar: View
+    private lateinit var zoomBarLabel: TextView
 
     // Views — Home
     private lateinit var homeGreet: TextView
@@ -350,12 +353,12 @@ class MainActivity : AppCompatActivity() {
     private fun dp(i: Int) = (i * resources.displayMetrics.density).toInt()
     private fun adsOn() = prefs.getBoolean("ads", true)
     private fun desktopMode() = prefs.getBoolean("desktop", true)
-    private fun autoHideRail() = prefs.getBoolean("autoHideRail", false)
+    private fun autoHideRail() = prefs.getBoolean("autoHideRail", true)
     private fun restoreTabsOnLaunch() = prefs.getBoolean("restoreTabs", true)
     private fun darkWebOn() = prefs.getBoolean("darkWeb", false)
     private fun askDownloadOn() = prefs.getBoolean("askDownload", true)
     private fun jsOn() = prefs.getBoolean("jsEnabled", true)
-    private fun thirdCookiesOn() = prefs.getBoolean("thirdCookies", true)
+    private fun thirdCookiesOn() = prefs.getBoolean("thirdCookies", false)
     private fun blockImagesOn() = prefs.getBoolean("blockImages", false)
     private fun cursorSpeedPair() = CURSOR_SPEEDS[prefs.getInt("cursorSpeed", 1).coerceIn(0, CURSOR_SPEEDS.lastIndex)]
     private fun themeColor(attrRes: Int): Int {
@@ -462,12 +465,16 @@ class MainActivity : AppCompatActivity() {
         forwardBtn = findViewById(R.id.forwardBtn)
         reloadBtn = findViewById(R.id.reloadBtn)
         topShieldBtn = findViewById(R.id.topShieldBtn)
+        topShieldIcon = findViewById(R.id.topShieldIcon)
+        topShieldCount = findViewById(R.id.topShieldCount)
         topTabsBtn = findViewById(R.id.topTabsBtn)
         moreBtn = findViewById(R.id.moreBtn)
         progress = findViewById(R.id.progress)
         findBar = findViewById(R.id.findBar)
         findInput = findViewById(R.id.findInput)
         findCount = findViewById(R.id.findCount)
+        zoomBar = findViewById(R.id.zoomBar)
+        zoomBarLabel = findViewById(R.id.zoomBarLabel)
 
         homeGreet = findViewById(R.id.homeGreet)
         homeStatusChip = findViewById(R.id.homeStatusChip)
@@ -639,9 +646,14 @@ class MainActivity : AppCompatActivity() {
             useWideViewPort = true
             allowFileAccess = false
             allowContentAccess = false
+            @Suppress("DEPRECATION")
+            allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION")
+            allowUniversalAccessFromFileURLs = false
+            setGeolocationEnabled(false)
             loadsImagesAutomatically = !blockImagesOn()
             cacheMode = WebSettings.LOAD_DEFAULT
-            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             textZoom = zoomPercent
         }
         web.setOnTouchListener { v, ev ->
@@ -743,9 +755,18 @@ class MainActivity : AppCompatActivity() {
                         handler.cancel()
                         return@runOnUiThread
                     }
+                    val reason = when (error.primaryError) {
+                        SslError.SSL_EXPIRED -> "Certificate has expired."
+                        SslError.SSL_NOTYETVALID -> "Certificate is not yet valid."
+                        SslError.SSL_IDMISMATCH -> "Certificate hostname does not match this site."
+                        SslError.SSL_UNTRUSTED -> "Certificate authority is not trusted."
+                        SslError.SSL_DATE_INVALID -> "Certificate date is invalid."
+                        else -> "Certificate failed verification."
+                    }
+                    val host = Uri.parse(error.url ?: "").host ?: "this site"
                     dialogBuilder()
                         .setTitle("Security warning")
-                        .setMessage("Untrusted certificate for ${Uri.parse(error.url ?: "").host ?: "this site"}. Go back for safety?")
+                        .setMessage("$reason\nSite: $host\n\nGo back for safety?")
                         .setPositiveButton("Go back") { _, _ -> handler.cancel() }
                         .setNegativeButton("Proceed anyway") { _, _ -> handler.proceed() }
                         .setOnCancelListener { handler.cancel() }
@@ -813,6 +834,10 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+            override fun onPermissionRequest(request: android.webkit.PermissionRequest) {
+                request.deny()
+            }
+
             override fun onShowCustomView(v: View, cb: CustomViewCallback) {
                 customView = v
                 customCb = cb
@@ -867,47 +892,43 @@ class MainActivity : AppCompatActivity() {
         menu.menu.add(0, 1, 1, "New tab")
         menu.menu.add(0, 2, 2, "New private tab")
         menu.menu.add(0, 3, 3, "Find in page")
-        menu.menu.add(0, 4, 4, "Zoom in  (${zoomPercent}%)")
-        menu.menu.add(0, 5, 5, "Zoom out  (${zoomPercent}%)")
-        menu.menu.add(0, 6, 6, "Reset zoom (100%)")
-        menu.menu.add(0, 7, 7, "Desktop site").apply {
+        menu.menu.add(0, 4, 4, "Zoom  (${zoomPercent}%)")
+        menu.menu.add(0, 5, 5, "Desktop site").apply {
             isCheckable = true
             isChecked = desktopMode()
         }
-        menu.menu.add(0, 8, 8, "Darken bright sites").apply {
+        menu.menu.add(0, 6, 6, "Darken bright sites").apply {
             isCheckable = true
             isChecked = darkWebOn()
         }
-        menu.menu.add(0, 9, 9, "Downloads")
-        menu.menu.add(0, 10, 10, "History")
-        menu.menu.add(0, 11, 11, "Copy page URL")
-        menu.menu.add(0, 12, 12, if (navRail.visibility == View.VISIBLE) "Hide sidebar" else "Show sidebar")
-        menu.menu.add(0, 13, 13, "Settings")
+        menu.menu.add(0, 7, 7, "Downloads")
+        menu.menu.add(0, 8, 8, "History")
+        menu.menu.add(0, 9, 9, "Copy page URL")
+        menu.menu.add(0, 10, 10, if (navRail.visibility == View.VISIBLE) "Hide sidebar" else "Show sidebar")
+        menu.menu.add(0, 11, 11, "Settings")
 
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> createNewTab(false)
                 2 -> createNewTab(true)
                 3 -> openFindBar()
-                4 -> { changeZoom(10); toast("Zoom: $zoomPercent%") }
-                5 -> { changeZoom(-10); toast("Zoom: $zoomPercent%") }
-                6 -> { zoomPercent = 100; web.settings.textZoom = 100; prefs.edit().putInt("zoom", 100).apply(); toast("Zoom reset to 100%") }
-                7 -> {
+                4 -> openZoomBar()
+                5 -> {
                     val next = !desktopMode()
                     prefs.edit().putBoolean("desktop", next).apply()
                     swDesktop.isChecked = next
                     web.settings.userAgentString = activeUa()
                     if (!web.url.isNullOrEmpty()) web.reload()
                 }
-                8 -> {
+                6 -> {
                     val next = !darkWebOn()
                     prefs.edit().putBoolean("darkWeb", next).apply()
                     swDarkWeb.isChecked = next
                     if (!web.url.isNullOrEmpty()) web.reload()
                 }
-                9 -> switchScreen(Screen.DOWNLOADS)
-                10 -> switchScreen(Screen.HISTORY)
-                11 -> {
+                7 -> switchScreen(Screen.DOWNLOADS)
+                8 -> switchScreen(Screen.HISTORY)
+                9 -> {
                     val u = web.url ?: ""
                     if (u.isNotEmpty()) {
                         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -915,12 +936,24 @@ class MainActivity : AppCompatActivity() {
                         toast("URL copied")
                     }
                 }
-                12 -> toggleRail()
-                13 -> switchScreen(Screen.SETTINGS)
+                10 -> toggleRail()
+                11 -> switchScreen(Screen.SETTINGS)
             }
             true
         }
         menu.show()
+    }
+
+    private fun openZoomBar() {
+        findBar.visibility = View.GONE
+        zoomBarLabel.text = "$zoomPercent%"
+        zoomBar.visibility = View.VISIBLE
+        findViewById<View>(R.id.zoomBarIn).requestFocus()
+    }
+
+    private fun closeZoomBar() {
+        zoomBar.visibility = View.GONE
+        web.requestFocus()
     }
 
     private fun toggleRail() {
@@ -1007,6 +1040,15 @@ class MainActivity : AppCompatActivity() {
             findCount.text = "0/0"
             web.requestFocus()
         }
+        findViewById<Button>(R.id.zoomBarOut).setOnClickListener { changeZoom(-10) }
+        findViewById<Button>(R.id.zoomBarIn).setOnClickListener { changeZoom(10) }
+        findViewById<Button>(R.id.zoomBarReset).setOnClickListener {
+            zoomPercent = 100
+            web.settings.textZoom = 100
+            prefs.edit().putInt("zoom", 100).apply()
+            zoomBarLabel.text = "100%"
+        }
+        findViewById<Button>(R.id.zoomBarClose).setOnClickListener { closeZoomBar() }
     }
 
     private fun openFindBar() {
@@ -1286,6 +1328,7 @@ class MainActivity : AppCompatActivity() {
         zoomPercent = (zoomPercent + delta).coerceIn(70, 180)
         web.settings.textZoom = zoomPercent
         prefs.edit().putInt("zoom", zoomPercent).apply()
+        zoomBarLabel.text = "$zoomPercent%"
     }
 
     private fun launchVoiceSearch() {
@@ -1426,12 +1469,13 @@ class MainActivity : AppCompatActivity() {
         railShieldBadge.text = if (!active) "OFF" else count.toString()
         railShieldBadge.setTextColor(badgeColor)
 
-        topShieldBtn.text = when {
-            !on -> "Shield Off"
-            paused -> "Paused"
-            else -> "Shield $count"
+        topShieldIcon.setColorFilter(badgeColor)
+        topShieldCount.text = when {
+            !on -> "Off"
+            paused -> "Off"
+            else -> count.toString()
         }
-        topShieldBtn.setTextColor(badgeColor)
+        topShieldCount.setTextColor(themeColor(R.attr.ptInk))
 
         managePausedBtn.text = "Paused sites (${pausedSites.size})"
 
@@ -1696,34 +1740,24 @@ class MainActivity : AppCompatActivity() {
         return sum
     }
 
-    // ---------- Redirect / Overlay Guard ----------
-    inner class Guard {
-        @JavascriptInterface
-        fun tap(href: String, trusted: Int) {
-            if (trusted == 1) {
-                lastTapHref = href
-                lastTapTime = SystemClock.uptimeMillis()
-                val pageReg = FilterEngine.regDomain(pageHost)
-                if (pageReg in SEARCH_ENGINES && href.isNotEmpty()) {
-                    val h = Uri.parse(href).host ?: ""
-                    if (h.isNotEmpty() && (!adsOn() || !engine.isBlockedHost(h))) {
-                        userNavUntil = lastTapTime + 6000
-                    }
-                }
-            }
-        }
-
-        @JavascriptInterface
-        fun allowOpen(url: String): Boolean {
-            return try {
-                val u = Uri.parse(url)
-                val sc = u.scheme ?: ""
-                if (sc != "http" && sc != "https") {
-                    blockedNote(u, false)
-                    false
-                } else navAllowed(u, true)
-            } catch (_: Exception) {
-                false
+    // ---------- Redirect / Overlay Guard (native tap tracking only) ----------
+    private fun recordNativeTap(v: WebView) {
+        val now = SystemClock.uptimeMillis()
+        lastTapTime = now
+        val res = try { v.hitTestResult } catch (_: Exception) { null }
+        val href = if (res != null && (
+                res.type == WebView.HitTestResult.SRC_ANCHOR_TYPE ||
+                res.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
+            )
+        ) {
+            res.extra ?: ""
+        } else ""
+        lastTapHref = href
+        val pageReg = FilterEngine.regDomain(pageHost)
+        if (pageReg in SEARCH_ENGINES && href.isNotEmpty()) {
+            val h = try { Uri.parse(href).host ?: "" } catch (_: Exception) { "" }
+            if (h.isNotEmpty() && (!adsOn() || !engine.isBlockedHost(h))) {
+                userNavUntil = now + 6000
             }
         }
     }
@@ -1903,6 +1937,7 @@ class MainActivity : AppCompatActivity() {
                 web.clearMatches()
                 web.requestFocus()
             }
+            zoomBar.visibility == View.VISIBLE -> closeZoomBar()
             currentScreen == Screen.BROWSE && web.canGoBack() -> web.goBack()
             currentScreen != Screen.HOME -> switchScreen(Screen.HOME)
             else -> super.onBackPressed()

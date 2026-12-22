@@ -51,8 +51,12 @@ class DownloadEngine(
     fun activeCount(): Int = synchronized(items) { items.count { it.status == DownloadStatus.DOWNLOADING } }
 
     fun enqueue(url: String, userAgent: String, contentDisposition: String?, mimeType: String?): DownloadItem {
+        val lowUrl = url.trim().lowercase()
+        require(lowUrl.startsWith("http://") || lowUrl.startsWith("https://")) { "Only http/https downloads allowed" }
         val rawName = URLUtil.guessFileName(url, contentDisposition, mimeType)
-            .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+            .replace("..", "_")
+            .replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_")
+            .trimStart('.', ' ')
             .ifBlank { "download_${System.currentTimeMillis()}" }
         val uniqueFile = uniqueFileIn(downloadDir(), rawName)
         val item = DownloadItem(
