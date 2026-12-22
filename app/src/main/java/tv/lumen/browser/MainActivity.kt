@@ -695,7 +695,9 @@ class MainActivity : AppCompatActivity() {
                 pageHost = Uri.parse(url ?: "").host ?: ""
                 blockedPage.set(0)
                 blockedDomainsPage.clear()
-                v.evaluateJavascript(GUARD_JS, null)
+                if (adsOn() && !isCurrentSitePaused() && prefs.getBoolean("guard", true)) {
+                    v.evaluateJavascript(GUARD_JS, null)
+                }
                 progress.visibility = View.VISIBLE
                 reloadBtn.setImageResource(R.drawable.ic_stop)
                 if (url != null) {
@@ -710,9 +712,13 @@ class MainActivity : AppCompatActivity() {
                 isLoading = false
                 progress.visibility = View.INVISIBLE
                 reloadBtn.setImageResource(R.drawable.ic_reload)
-                v.evaluateJavascript(GUARD_JS, null)
-                if (adsOn() && !isCurrentSitePaused() && prefs.getBoolean("cos", true)) {
-                    v.evaluateJavascript(engine.cosmeticJs(pageHost), null)
+                if (adsOn() && !isCurrentSitePaused()) {
+                    if (prefs.getBoolean("guard", true)) {
+                        v.evaluateJavascript(GUARD_JS, null)
+                    }
+                    if (prefs.getBoolean("cos", true)) {
+                        v.evaluateJavascript(engine.cosmeticJs(pageHost), null)
+                    }
                 }
                 if (darkWebOn()) {
                     v.evaluateJavascript(DARK_WEB_JS, null)
@@ -802,7 +808,9 @@ class MainActivity : AppCompatActivity() {
 
             override fun onProgressChanged(v: WebView, p: Int) {
                 progress.progress = p
-                if (p >= 20) v.evaluateJavascript(GUARD_JS, null)
+                if (p >= 20 && adsOn() && !isCurrentSitePaused() && prefs.getBoolean("guard", true)) {
+                    v.evaluateJavascript(GUARD_JS, null)
+                }
             }
 
             override fun onShowCustomView(v: View, cb: CustomViewCallback) {
