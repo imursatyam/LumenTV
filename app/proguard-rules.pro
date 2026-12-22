@@ -1,7 +1,4 @@
 -keepattributes *Annotation*
--keepclassmembers class tv.lumen.browser.MainActivity$Guard {
-    @android.webkit.JavascriptInterface <methods>;
-}
 # OkHttp keep rules
 -dontwarn okhttp3.**
 -dontwarn okio.**

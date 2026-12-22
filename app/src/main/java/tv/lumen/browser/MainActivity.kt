@@ -165,18 +165,9 @@ class MainActivity : AppCompatActivity() {
                 "juicyads.io mybestmv.com d1v5ir2lpwr8os.cloudfront.net"
             ).split(" ").toSet()
 
+        // Pure DOM/CSS overlay cleaner — zero JavaScript bridge callbacks into native code
         const val GUARD_JS =
             "(function(){if(window.__lg)return;window.__lg=1;" +
-                "function unwrap(h){if(!h)return '';try{var u=new URL(h,location.href);var keys=['uddg','url','target','dest','redirect','goto','q','r'];" +
-                "for(var i=0;i<keys.length;i++){var v=u.searchParams.get(keys[i]);if(v&&(v.indexOf('http://')===0||v.indexOf('https://')===0))return v;}" +
-                "return u.href;}catch(e){return h;}}" +
-                "function f(e){var a=null;try{a=e.target&&e.target.closest?e.target.closest('a[href]'):null;}catch(x){}" +
-                "var href=a?unwrap(a.href):'';try{LumenGuard.tap(href,e.isTrusted?1:0);}catch(x){}}" +
-                "document.addEventListener('click',f,true);" +
-                "document.addEventListener('touchstart',f,true);" +
-                "document.addEventListener('mousedown',f,true);" +
-                "window.open=function(u){if(!u||u==='about:blank')return null;" +
-                "try{var t=unwrap(String(u));var ok=LumenGuard.allowOpen(t);if(ok){location.href=t;}}catch(x){}return null;};" +
                 "function killOverlays(){try{var vw=window.innerWidth||1280,vh=window.innerHeight||720;" +
                 "var els=document.querySelectorAll('div,a,section,span,aside');" +
                 "for(var i=0;i<els.length;i++){var el=els[i];" +
@@ -649,7 +640,12 @@ class MainActivity : AppCompatActivity() {
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             textZoom = zoomPercent
         }
-        web.addJavascriptInterface(Guard(), "LumenGuard")
+        web.setOnTouchListener { v, ev ->
+            if (ev.action == MotionEvent.ACTION_UP || ev.action == MotionEvent.ACTION_DOWN) {
+                recordNativeTap(v as WebView)
+            }
+            false
+        }
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, thirdCookiesOn())
 
         web.setDownloadListener { url, ua, cd, mime, _ ->
@@ -1802,8 +1798,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun tap() {
-        lastTapTime = SystemClock.uptimeMillis()
-        lastTapHref = ""
+        recordNativeTap(web)
         val t = SystemClock.uptimeMillis()
         for ((a, tm) in listOf(MotionEvent.ACTION_DOWN to t, MotionEvent.ACTION_UP to t + 50)) {
             val e = MotionEvent.obtain(t, tm, a, cx, cy, 0)
