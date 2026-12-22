@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="ptBg" format="color" />
+    <attr name="ptRail" format="color" />
+    <attr name="ptSurface" format="color" />
+    <attr name="ptSurfaceHover" format="color" />
+    <attr name="ptHairline" format="color" />
+    <attr name="ptInk" format="color" />
+    <attr name="ptMute" format="color" />
+    <attr name="ptAccent" format="color" />
+    <attr name="ptAccentInk" format="color" />
+</resources>

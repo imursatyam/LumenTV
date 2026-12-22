@@ -66,10 +66,18 @@ class MainActivity : AppCompatActivity() {
     enum class Screen { HOME, BROWSE, TABS, DOWNLOADS, HISTORY, SHIELD, SETTINGS }
 
     companion object {
-        const val APP_VERSION = "4.0.0"
+        const val APP_VERSION = "5.0.0"
         const val MAX_TABS = 8
         const val MAX_HISTORY = 120
         const val AUTO_UPDATE_MS = 7L * 24 * 60 * 60 * 1000
+
+        val THEMES = listOf(
+            "Carbon (Default)" to R.style.Theme_Prism,
+            "OLED Black" to R.style.Theme_Prism_Oled,
+            "Slate" to R.style.Theme_Prism_Slate,
+            "Espresso" to R.style.Theme_Prism_Espresso,
+            "Pine" to R.style.Theme_Prism_Pine
+        )
 
         val SEARCH_PRESETS = listOf(
             SearchEnginePreset("DuckDuckGo", "https://duckduckgo.com/?q="),
@@ -256,6 +264,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swDesktop: Switch
     private lateinit var swAutoHide: Switch
     private lateinit var swRestoreTabs: Switch
+    private lateinit var pickThemeBtn: Button
     private lateinit var pickSearchBtn: Button
     private lateinit var zoomLabel: TextView
     private lateinit var dnsStateText: TextView
@@ -326,6 +335,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val themeIdx = prefs.getInt("themeIdx", 0).coerceIn(0, THEMES.lastIndex)
+        setTheme(THEMES[themeIdx].second)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
@@ -364,6 +375,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun bindViews() {
         navRail = findViewById(R.id.navRail)
+        railDivider = findViewById(R.id.railDivider)
         railHome = findViewById(R.id.railHome)
         railBrowse = findViewById(R.id.railBrowse)
         railTabs = findViewById(R.id.railTabs)
@@ -415,6 +427,7 @@ class MainActivity : AppCompatActivity() {
         swDesktop = findViewById(R.id.swDesktop)
         swAutoHide = findViewById(R.id.swAutoHide)
         swRestoreTabs = findViewById(R.id.swRestoreTabs)
+        pickThemeBtn = findViewById(R.id.pickThemeBtn)
         pickSearchBtn = findViewById(R.id.pickSearchBtn)
         zoomLabel = findViewById(R.id.zoomLabel)
         dnsStateText = findViewById(R.id.dnsStateText)
@@ -454,7 +467,9 @@ class MainActivity : AppCompatActivity() {
         railShield.isSelected = screen == Screen.SHIELD
         railSettings.isSelected = screen == Screen.SETTINGS
 
-        navRail.visibility = if (screen == Screen.BROWSE && autoHideRail()) View.GONE else View.VISIBLE
+        val showRail = !(screen == Screen.BROWSE && autoHideRail())
+        navRail.visibility = if (showRail) View.VISIBLE else View.GONE
+        railDivider.visibility = navRail.visibility
         if (screen != Screen.BROWSE) cursor.visibility = View.GONE
 
         when (screen) {
@@ -723,8 +738,10 @@ class MainActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.findBtn).setOnClickListener { openFindBar() }
         findViewById<ImageButton>(R.id.starBtn).setOnClickListener { addCurrentBookmark() }
         findViewById<ImageButton>(R.id.toggleRailBtn).setOnClickListener {
-            navRail.visibility = if (navRail.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-            if (navRail.visibility == View.VISIBLE) railHome.requestFocus()
+            val next = if (navRail.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            navRail.visibility = next
+            railDivider.visibility = next
+            if (next == View.VISIBLE) railHome.requestFocus()
         }
         urlBar.setOnEditorActionListener { v, a, _ ->
             if (a == EditorInfo.IME_ACTION_GO || a == EditorInfo.IME_NULL) {
@@ -855,6 +872,7 @@ class MainActivity : AppCompatActivity() {
             toast("Updating filter lists…")
             loadFilterLists(true)
         }
+        pickThemeBtn.setOnClickListener { showThemeDialog() }
         pickSearchBtn.setOnClickListener { showSearchEngineDialog() }
         findViewById<Button>(R.id.zoomOutBtn).setOnClickListener { changeZoom(-10) }
         findViewById<Button>(R.id.zoomInBtn).setOnClickListener { changeZoom(10) }
@@ -880,6 +898,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshSettingsUi() {
+        val themeIdx = prefs.getInt("themeIdx", 0).coerceIn(0, THEMES.lastIndex)
+        pickThemeBtn.text = "Theme: ${THEMES[themeIdx].first}"
         pickSearchBtn.text = "Search engine: ${searchPreset().name}"
         zoomLabel.text = "$zoomPercent%"
         dnsStateText.text = "Current system DNS: ${currentDns()}"
@@ -895,6 +915,22 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         }.start()
+    }
+
+    private fun showThemeDialog() {
+        val names = THEMES.map { it.first }.toTypedArray()
+        val cur = prefs.getInt("themeIdx", 0).coerceIn(0, THEMES.lastIndex)
+        AlertDialog.Builder(this)
+            .setTitle("Choose theme")
+            .setSingleChoiceItems(names, cur) { d, idx ->
+                d.dismiss()
+                if (idx != cur) {
+                    prefs.edit().putInt("themeIdx", idx).apply()
+                    recreate()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun showSearchEngineDialog() {
@@ -1079,9 +1115,9 @@ class MainActivity : AppCompatActivity() {
         val paused = isCurrentSitePaused()
         val count = blockedPage.get()
         railShieldBadge.text = if (!on || paused) "OFF" else count.toString()
-        railShieldBadge.setTextColor(getColor(if (on && !paused) R.color.good else R.color.warn))
+        railShieldBadge.setTextColor(androidx.core.content.ContextCompat.getColor(this, if (on && !paused) R.color.good else R.color.warn))
         shieldSummary.text = "${if (on) "Shield ON" else "Shield OFF"}  •  ${engine.count()} rules  •  ${totalBlocked.get()} blocked total"
-        shieldSummary.setTextColor(getColor(if (on) R.color.good else R.color.warn))
+        shieldSummary.setTextColor(androidx.core.content.ContextCompat.getColor(this, if (on) R.color.good else R.color.warn))
 
         val reg = FilterEngine.regDomain(pageHost)
         if (reg.isNotEmpty()) {

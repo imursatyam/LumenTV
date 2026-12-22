@@ -70,18 +70,15 @@ jobs:
           generate_release_notes: true
           files: PrismTV-*.apk
           body: |
-            ### Prism TV ${{ github.ref_name }} — Nuvio-Inspired OLED Overhaul
+            ### Prism TV ${{ github.ref_name }} — Calm TV UI, 5 Themes & Android 5.0–17
 
-            A complete UI and feature rebuild powered by **AndroidX, Material Design 3, RecyclerView, and OkHttp**.
+            A complete visual refinement and optimization pass: stripped away loud neon gradients in favor of a restrained, tvOS / Linear-inspired dark interface, added 5 built-in themes, lowered `minSdk` to **Android 5.0 (API 21)**, and consolidated networking into one shared `OkHttpClient`.
 
-            > **Very old or ultra-low-RAM TV?**
-            > Use the previous ultra-lightweight release [**Prism TV v3.0.0 (`77 KB`)**](https://github.com/imursatyam/LumenTV/releases/tag/v3.0.0) instead.
+            > **Android 4.x or ultra-low-RAM TV?**
+            > Use [**Prism TV v3.0.0 (`77 KB`)**](https://github.com/imursatyam/LumenTV/releases/tag/v3.0.0) instead.
 
             #### What's New
-            - **Nuvio-inspired OLED UI:** Sleek left capsule navigation rail (`Home`, `Browse`, `Tabs`, `Downloads`, `History`, `Shield`, `Settings`), distinct focus vs. active highlights, hero search bar, and smooth focus-scale animations.
-            - **Real In-App Downloads Manager:** Live progress bars, transfer speed (`MB/s`), downloaded / total size, **Cancel / Retry / Delete**, direct **Paste File URL** box, and `FileProvider` **Open** (APKs, MP4s, PDFs, ZIPs).
-            - **Real Website Favicons:** Cached locally for Quick Access, Tabs, and History cards.
-            - **Visual Tabs & Private Mode:** Full-screen card grid (up to 8 tabs), Private/Incognito tabs, and Restore tabs on startup.
-            - **Search Engine Picker & Voice Search:** DuckDuckGo, Google, Brave Search, Bing, or Startpage + mic button.
-            - **Shield Dashboard:** Live blocked-domain log for the current page, per-site Shield pause, and anti-overlay/popunder protection.
-            - **History, Find & Updates:** Searchable History screen, Find in Page bar, Desktop/Mobile toggle, Auto-hide left rail, Zoom (`70%–180%`), storage breakdown, and built-in GitHub Releases update checker.
+            - **Minimalist TV UI:** Flat neutral surfaces, single `1dp` hairline dividers, calm monochrome rail, crisp high-contrast D-Pad focus rings.
+            - **5 Curated Themes (Settings → Appearance):** Carbon, OLED Black, Slate, Espresso, and Pine.
+            - **Lower Android Target:** `minSdk 21` (Android 5.0 Lollipop → Android 17).
+            - **Performance:** Single shared `OkHttpClient` pool across favicons, downloads, filter updates, and release checks; reduced background overdraw.

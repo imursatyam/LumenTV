@@ -2,10 +2,10 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="6dp"
+    android:layout_margin="5dp"
     android:background="@drawable/card_bg"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -15,9 +15,8 @@
 
         <ImageView
             android:id="@+id/tabIcon"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:padding="3dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_globe" />
 
@@ -27,28 +26,28 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:letterSpacing="0.08"
+            android:letterSpacing="0.06"
             android:text="ACTIVE"
-            android:textColor="@color/accent"
+            android:textColor="?attr/ptMute"
             android:textSize="10sp"
             android:textStyle="bold" />
 
         <Button
             android:id="@+id/tabClose"
             style="@style/ActionPill"
-            android:layout_width="34dp"
-            android:layout_height="30dp"
+            android:layout_width="30dp"
+            android:layout_height="28dp"
             android:paddingLeft="0dp"
             android:paddingRight="0dp"
             android:text="✕"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
     </LinearLayout>
 
     <LinearLayout
         android:id="@+id/tabOpenArea"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="8dp"
         android:background="@drawable/rail_item_bg"
         android:clickable="true"
         android:focusable="true"
@@ -61,18 +60,18 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/ink"
-            android:textSize="14sp"
+            android:textColor="?attr/ptInk"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tabUrl"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="1dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/mute"
+            android:textColor="?attr/ptMute"
             android:textSize="11sp" />
     </LinearLayout>
 </LinearLayout>

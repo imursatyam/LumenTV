@@ -33,12 +33,7 @@ class DownloadEngine(
     private val main = Handler(Looper.getMainLooper())
     private val exec = Executors.newFixedThreadPool(2)
     private val activeCalls = ConcurrentHashMap<String, Call>()
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .followSslRedirects(true)
-        .build()
+    private val client get() = Http.client
 
     val items = ArrayList<DownloadItem>()
 

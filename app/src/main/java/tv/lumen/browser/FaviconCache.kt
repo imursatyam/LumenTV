@@ -24,10 +24,7 @@ class FaviconCache(context: Context) {
     private val inFlight = HashSet<String>()
     private val main = Handler(Looper.getMainLooper())
     private val exec = Executors.newFixedThreadPool(2)
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(6, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .build()
+    private val client get() = Http.client
 
     fun load(url: String?, target: ImageView) {
         val host = try {

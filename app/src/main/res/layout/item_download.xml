@@ -2,10 +2,10 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp"
+    android:layout_marginBottom="6dp"
     android:background="@drawable/card_bg"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -14,11 +14,10 @@
         android:orientation="horizontal">
 
         <ImageView
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:background="@drawable/key_bg"
-            android:padding="7dp"
-            android:src="@drawable/ic_download" />
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/ic_download"
+            android:tint="?attr/ptInk" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -33,7 +32,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="middle"
                 android:maxLines="1"
-                android:textColor="@color/ink"
+                android:textColor="?attr/ptInk"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
@@ -44,7 +43,7 @@
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="@color/mute"
+                android:textColor="?attr/ptMute"
                 android:textSize="11sp" />
         </LinearLayout>
 
@@ -52,7 +51,7 @@
             android:id="@+id/dlPrimary"
             style="@style/PrimaryPill"
             android:layout_width="wrap_content"
-            android:layout_height="36dp"
+            android:layout_height="34dp"
             android:layout_marginEnd="6dp"
             android:text="Open" />
 
@@ -60,7 +59,7 @@
             android:id="@+id/dlDelete"
             style="@style/ActionPill"
             android:layout_width="wrap_content"
-            android:layout_height="36dp"
+            android:layout_height="34dp"
             android:text="Delete" />
     </LinearLayout>
 
@@ -68,9 +67,9 @@
         android:id="@+id/dlProgress"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="4dp"
+        android:layout_height="3dp"
         android:layout_marginTop="10dp"
         android:max="100"
-        android:progressBackgroundTint="#22FFFFFF"
-        android:progressTint="@color/accent" />
+        android:progressBackgroundTint="?attr/ptHairline"
+        android:progressTint="?attr/ptAccent" />
 </LinearLayout>

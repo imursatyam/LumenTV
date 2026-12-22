@@ -1,43 +1,91 @@
 <resources>
-    <!-- Nuvio-inspired OLED Obsidian Palette -->
-    <color name="bg">#070A12</color>
-    <color name="rail">#0B101C</color>
-    <color name="surface">#101726</color>
-    <color name="surface_card">#151E31</color>
-    <color name="surface_elevated">#1B263E</color>
-    <color name="surface_focused">#243454</color>
-    <color name="border">#22FFFFFF</color>
-    <color name="border_subtle">#14FFFFFF</color>
-    <color name="ink">#F5F7FF</color>
-    <color name="mute">#8D9AB8</color>
-    <color name="accent">#38BDF8</color>
-    <color name="accent_alt">#818CF8</color>
-    <color name="accent_soft">#2638BDF8</color>
-    <color name="amber">#FBBF24</color>
-    <color name="good">#34D399</color>
-    <color name="good_soft">#2434D399</color>
-    <color name="warn">#FB7185</color>
-    <color name="warn_soft">#24FB7185</color>
+    <!-- Shared Semantic Colors -->
+    <color name="good">#4ADE80</color>
+    <color name="warn">#F87171</color>
     <color name="incognito">#A78BFA</color>
-    <color name="incognito_soft">#26A78BFA</color>
-    <color name="scrim">#CC05070D</color>
+    <color name="bg">#0E0F12</color>
+    <color name="ink">#F4F5F7</color>
+    <color name="mute">#8E939E</color>
+    <color name="accent">#F4F5F7</color>
 
+    <!-- Base Theme (Carbon — calm tvOS / Linear neutral dark) -->
     <style name="Theme.Prism" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="android:windowBackground">@color/bg</item>
-        <item name="android:textColor">@color/ink</item>
-        <item name="colorPrimary">@color/accent</item>
-        <item name="colorSecondary">@color/accent_alt</item>
-        <item name="colorSurface">@color/surface</item>
-        <item name="android:colorAccent">@color/accent</item>
-        <item name="android:statusBarColor">@color/bg</item>
-        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="ptBg">#0E0F12</item>
+        <item name="ptRail">#090A0C</item>
+        <item name="ptSurface">#17191F</item>
+        <item name="ptSurfaceHover">#22252E</item>
+        <item name="ptHairline">#23262F</item>
+        <item name="ptInk">#F4F5F7</item>
+        <item name="ptMute">#8A8F9B</item>
+        <item name="ptAccent">#F4F5F7</item>
+        <item name="ptAccentInk">#0E0F12</item>
+        <item name="android:windowBackground">?attr/ptBg</item>
+        <item name="android:textColor">?attr/ptInk</item>
+        <item name="colorPrimary">?attr/ptAccent</item>
+        <item name="colorSurface">?attr/ptSurface</item>
+        <item name="android:colorAccent">?attr/ptAccent</item>
+        <item name="android:statusBarColor">?attr/ptRail</item>
+        <item name="android:navigationBarColor">?attr/ptRail</item>
         <item name="android:windowContentOverlay">@null</item>
     </style>
 
+    <!-- True Pitch Black for OLED TVs -->
+    <style name="Theme.Prism.Oled" parent="Theme.Prism">
+        <item name="ptBg">#000000</item>
+        <item name="ptRail">#050505</item>
+        <item name="ptSurface">#111111</item>
+        <item name="ptSurfaceHover">#1E1E1E</item>
+        <item name="ptHairline">#222222</item>
+        <item name="ptInk">#FFFFFF</item>
+        <item name="ptMute">#8A8A8A</item>
+        <item name="ptAccent">#FFFFFF</item>
+        <item name="ptAccentInk">#000000</item>
+    </style>
+
+    <!-- Slate (calm GitHub Dark neutral blue-gray) -->
+    <style name="Theme.Prism.Slate" parent="Theme.Prism">
+        <item name="ptBg">#0D1117</item>
+        <item name="ptRail">#090C10</item>
+        <item name="ptSurface">#161B22</item>
+        <item name="ptSurfaceHover">#21262D</item>
+        <item name="ptHairline">#30363D</item>
+        <item name="ptInk">#E6EDF3</item>
+        <item name="ptMute">#8B949E</item>
+        <item name="ptAccent">#58A6FF</item>
+        <item name="ptAccentInk">#0D1117</item>
+    </style>
+
+    <!-- Espresso (warm cinema charcoal) -->
+    <style name="Theme.Prism.Espresso" parent="Theme.Prism">
+        <item name="ptBg">#12100E</item>
+        <item name="ptRail">#0C0A09</item>
+        <item name="ptSurface">#1C1917</item>
+        <item name="ptSurfaceHover">#292524</item>
+        <item name="ptHairline">#322D2A</item>
+        <item name="ptInk">#F5F0EB</item>
+        <item name="ptMute">#9C948B</item>
+        <item name="ptAccent">#E0A96D</item>
+        <item name="ptAccentInk">#12100E</item>
+    </style>
+
+    <!-- Pine (muted forest dark) -->
+    <style name="Theme.Prism.Pine" parent="Theme.Prism">
+        <item name="ptBg">#0C110E</item>
+        <item name="ptRail">#080C0A</item>
+        <item name="ptSurface">#141C18</item>
+        <item name="ptSurfaceHover">#1E2A24</item>
+        <item name="ptHairline">#27362F</item>
+        <item name="ptInk">#ECF2EE</item>
+        <item name="ptMute">#879A90</item>
+        <item name="ptAccent">#5CC28C</item>
+        <item name="ptAccentInk">#080C0A</item>
+    </style>
+
+    <!-- Minimalist Component Styles -->
     <style name="RailItem">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">46dp</item>
-        <item name="android:layout_marginBottom">6dp</item>
+        <item name="android:layout_height">42dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
         <item name="android:background">@drawable/rail_item_bg</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
@@ -48,8 +96,8 @@
     </style>
 
     <style name="BarIcon">
-        <item name="android:layout_width">40dp</item>
-        <item name="android:layout_height">40dp</item>
+        <item name="android:layout_width">38dp</item>
+        <item name="android:layout_height">38dp</item>
         <item name="android:layout_marginEnd">6dp</item>
         <item name="android:background">@drawable/key_bg</item>
         <item name="android:padding">9dp</item>
@@ -59,9 +107,9 @@
     </style>
 
     <style name="ActionPill">
-        <item name="android:layout_height">42dp</item>
+        <item name="android:layout_height">40dp</item>
         <item name="android:background">@drawable/key_bg</item>
-        <item name="android:textColor">@color/ink</item>
+        <item name="android:textColor">?attr/ptInk</item>
         <item name="android:textSize">13sp</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:paddingLeft">16dp</item>
@@ -75,19 +123,30 @@
 
     <style name="PrimaryPill" parent="ActionPill">
         <item name="android:background">@drawable/btn_primary_bg</item>
-        <item name="android:textColor">#050A14</item>
+        <item name="android:textColor">?attr/ptAccentInk</item>
         <item name="android:textStyle">bold</item>
     </style>
 
     <style name="SectionLabel">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:textColor">@color/accent</item>
+        <item name="android:textColor">?attr/ptMute</item>
         <item name="android:textSize">11sp</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">0.14</item>
+        <item name="android:letterSpacing">0.12</item>
         <item name="android:textAllCaps">true</item>
-        <item name="android:layout_marginTop">18dp</item>
+        <item name="android:layout_marginTop">20dp</item>
         <item name="android:layout_marginBottom">8dp</item>
+    </style>
+
+    <style name="SettingSwitch">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">50dp</item>
+        <item name="android:layout_marginBottom">6dp</item>
+        <item name="android:background">@drawable/card_bg</item>
+        <item name="android:paddingLeft">16dp</item>
+        <item name="android:paddingRight">16dp</item>
+        <item name="android:textColor">?attr/ptInk</item>
+        <item name="android:textSize">14sp</item>
     </style>
 </resources>

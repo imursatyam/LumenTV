@@ -91,7 +91,8 @@ class TabsAdapter(
             else -> "TAB ${pos + 1}"
         }
         h.badge.setTextColor(
-            ctx.getColor(
+            androidx.core.content.ContextCompat.getColor(
+                ctx,
                 when {
                     item.incognito -> R.color.incognito
                     isActive -> R.color.accent
