@@ -9,33 +9,37 @@
     <color name="accent">#F4F5F7</color>
 
     <!-- Explicit Dialog Theme (Dark) — prevents black-on-black or invisible text -->
-    <style name="PrismDialog.Dark" parent="ThemeOverlay.Material3.Dark.AlertDialog">
+    <style name="PrismDialog.Dark" parent="Theme.AppCompat.Dialog.Alert">
         <item name="colorSurface">#1A1D24</item>
         <item name="colorOnSurface">#F4F5F7</item>
         <item name="colorPrimary">#F4F5F7</item>
         <item name="colorSecondary">#F4F5F7</item>
-        <item name="android:background">#1A1D24</item>
+        <item name="android:windowBackground">#1A1D24</item>
+        <item name="android:colorBackground">#1A1D24</item>
         <item name="android:textColorPrimary">#F4F5F7</item>
         <item name="android:textColorSecondary">#9CA3AF</item>
         <item name="android:textColorAlertDialogListItem">#F4F5F7</item>
         <item name="textColorAlertDialogListItem">#F4F5F7</item>
         <item name="android:colorControlActivated">#F4F5F7</item>
         <item name="colorControlNormal">#9CA3AF</item>
+        <item name="colorAccent">#F4F5F7</item>
     </style>
 
     <!-- Explicit Dialog Theme (Light) — prevents black box hiding options -->
-    <style name="PrismDialog.Light" parent="ThemeOverlay.Material3.Light.AlertDialog">
+    <style name="PrismDialog.Light" parent="Theme.AppCompat.Light.Dialog.Alert">
         <item name="colorSurface">#FFFFFF</item>
         <item name="colorOnSurface">#111827</item>
         <item name="colorPrimary">#111827</item>
         <item name="colorSecondary">#111827</item>
-        <item name="android:background">#FFFFFF</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:colorBackground">#FFFFFF</item>
         <item name="android:textColorPrimary">#111827</item>
         <item name="android:textColorSecondary">#4B5563</item>
         <item name="android:textColorAlertDialogListItem">#111827</item>
         <item name="textColorAlertDialogListItem">#111827</item>
         <item name="android:colorControlActivated">#111827</item>
         <item name="colorControlNormal">#4B5563</item>
+        <item name="colorAccent">#111827</item>
     </style>
 
     <!-- Explicit PopupMenu Styles -->
