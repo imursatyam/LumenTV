@@ -170,4 +170,24 @@ class RedirectGuardTest {
         )
         assertEquals(RedirectGuard.Decision.Allow, decision)
     }
+
+    @Test
+    fun blocksUnrequestedBackgroundAutoRedirect() {
+        val decision = RedirectGuard.evaluate(
+            actualUrl = "https://random-redirect.example/offer",
+            pageHost = "current-site.com",
+            adsEnabled = true,
+            sitePaused = false,
+            guardEnabled = true,
+            hasRecentTap = false,
+            gesture = false,
+            lastTapHref = "",
+            inUserNavWindow = false,
+            allowedSites = emptySet(),
+            searchEngines = searchEngines,
+            isBlockedHost = isBlocked
+        )
+        assertTrue("Expected Block, got $decision", decision is RedirectGuard.Decision.Block)
+        assertEquals("random-redirect.example", (decision as RedirectGuard.Decision.Block).reason)
+    }
 }

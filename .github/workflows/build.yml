@@ -30,7 +30,7 @@ jobs:
           echo "Detected Prism Browser version: ${VER} (tag: ${TAG})"
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -92,9 +92,7 @@ jobs:
             > Use [**Prism TV v3.0.0 (`77 KB`)**](https://github.com/imursatyam/LumenTV/releases/tag/v3.0.0) instead.
 
             #### Highlights
-            - **Renamed to Prism Browser** (same package ID `tv.lumen.browser` for seamless upgrades).
-            - **Smooth 60fps cursor** with density-scaled acceleration, hover events (`ACTION_HOVER_MOVE`), click pulse, and smoother edge scrolling.
-            - **Fullscreen video & TV remote fixes:** Volume Up/Down/Mute always pass straight to the system, media keys control HTML5 video directly, immersive mode + keep-screen-on, background focus lock, and auto-hiding fullscreen cursor overlay.
-            - **Separate Tabs & Private Tabs sections** with independent headers, counts, empty states, and **Close all private**.
-            - **Smart Chromium-style redirects:** No more repeated "Allow / Block" popups on normal user clicks; ads/popunders and unrequested auto-redirects remain blocked (optional strict mode switch in Shield with **Always allow**).
-            - **Focus, keyboard & dialog polish:** Reliable screen-switch focus, no bookmark clipping, auto-hide keyboard on Go, themed JS dialogs, and hardened popup WebView.
+            - **UI & Theme Polish:** Private-mode violet top-bar tint, theme-matched `Switch` colors, subtle dimming of inactive rail items, tabular numerals on clock/counters, fading scroll edges, HTTPS lock badge, and themed floating toast pills.
+            - **Usability & Quick Controls:** Clear (`×`) buttons inside URL/Search/History inputs, **Paste & Go** clipboard chip, quick domain chips (`.com`, `.in`, `.org`, `.net`), **+ Pin Site** shortcut button on Home, **Zoom presets** (`85%`–`150%`), **Close all regular tabs**, **Reopen closed tab**, and **Reader Mode** + **Mute tab** toggles.
+            - **TV Remote & Keyboard Shortcuts:** **Cursor ↔ Direct Scroll** mode toggle, `CH+/CH-` & `PAGE_UP/DOWN` scrolling, Home number keys (`1`–`8` open pinned sites, `0` focuses search), double-press `Back` to jump Home, and USB/Bluetooth keyboard shortcuts (`Ctrl+T`, `Ctrl+W`, `Ctrl+L`, `Ctrl+F`, `Ctrl+R`, `Alt+Arrows`, `Ctrl+±/0`).
+            - **Glitch Fixes & System Integration:** Custom themed offline/error page with Retry, `ACTION_VIEW` intent filter for opening links from other TV apps, hard reload / reset single site data in Shield popup, and stricter null/lifecycle safety.

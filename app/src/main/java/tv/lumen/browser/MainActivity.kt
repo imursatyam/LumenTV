@@ -70,7 +70,7 @@ class MainActivity : AppCompatActivity() {
     enum class Screen { HOME, BROWSE, TABS, DOWNLOADS, HISTORY, SHIELD, SETTINGS }
 
     companion object {
-        const val APP_VERSION = "7.0.0"
+        const val APP_VERSION = "7.1.0"
         const val MAX_TABS = 8
         const val MAX_HISTORY = 120
         const val AUTO_UPDATE_MS = 7L * 24 * 60 * 60 * 1000
@@ -310,6 +310,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swThirdCookies: Switch
     private lateinit var swBlockImages: Switch
     private lateinit var moreBtn: ImageButton
+    private lateinit var topBarDivider: View
+    private lateinit var urlSecurityBadge: TextView
+    private lateinit var urlClearBtn: Button
+    private lateinit var topModeBtn: Button
+    private lateinit var homeSearchClearBtn: Button
+    private lateinit var homePasteGoBtn: Button
+    private lateinit var reopenTabBtn: Button
+    private lateinit var closeAllRegularBtn: Button
+    private lateinit var histClearBtn: Button
+    private lateinit var toastPill: TextView
     private lateinit var pickThemeBtn: Button
     private lateinit var pickSearchBtn: Button
     private lateinit var pickCursorSpeedBtn: Button
@@ -339,6 +349,7 @@ class MainActivity : AppCompatActivity() {
     private val tabs = ArrayList<TabItem>()
     private val history = ArrayList<HistoryEntry>()
     private val filteredHistory = ArrayList<HistoryEntry>()
+    private var lastClosedTab: TabItem? = null
 
     private var activeTab = 0
     private var isLoading = false
@@ -356,9 +367,20 @@ class MainActivity : AppCompatActivity() {
     private var cursorHoldStartMs = 0L
     private var cursorAnimRunning = false
     private var cursorLastHoverMs = 0L
+    private var scrollMode = false
+    private var pageMuted = false
+    private var readerModeOn = false
+    private var lastBackPressedMs = 0L
     private var zoomPercent = 100
     private var dialogOpen = false
     private var latestReleaseUrl: String? = null
+
+    private val toastHideRunnable = Runnable {
+        toastPill.animate().alpha(0f).setDuration(220).withEndAction {
+            toastPill.visibility = View.GONE
+            toastPill.alpha = 1f
+        }.start()
+    }
 
     private val hideFullscreenCursorRunnable = Runnable {
         customCursor?.animate()?.alpha(0f)?.setDuration(250)?.withEndAction {
@@ -531,9 +553,12 @@ class MainActivity : AppCompatActivity() {
         updateClockAndGreeting()
         updateBadges()
         updateShieldUi()
+        val incomingUrl = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
         val savedScreenName = savedInstanceState?.getString("screen")
         val savedUrl = savedInstanceState?.getString("url")
-        if (!savedUrl.isNullOrEmpty() && savedScreenName == Screen.BROWSE.name) {
+        if (!incomingUrl.isNullOrBlank()) {
+            loadUrlOrSearch(incomingUrl)
+        } else if (!savedUrl.isNullOrEmpty() && savedScreenName == Screen.BROWSE.name) {
             loadUrlOrSearch(savedUrl)
         } else if (!savedScreenName.isNullOrEmpty()) {
             val target = try { Screen.valueOf(savedScreenName) } catch (_: Exception) { Screen.HOME }
@@ -541,6 +566,15 @@ class MainActivity : AppCompatActivity() {
         } else {
             switchScreen(Screen.HOME)
             railHome.requestFocus()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val incomingUrl = intent.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
+        if (!incomingUrl.isNullOrBlank()) {
+            loadUrlOrSearch(incomingUrl)
         }
     }
 
@@ -583,6 +617,10 @@ class MainActivity : AppCompatActivity() {
         topShieldCount = findViewById(R.id.topShieldCount)
         topTabsBtn = findViewById(R.id.topTabsBtn)
         moreBtn = findViewById(R.id.moreBtn)
+        topBarDivider = findViewById(R.id.topBarDivider)
+        urlSecurityBadge = findViewById(R.id.urlSecurityBadge)
+        urlClearBtn = findViewById(R.id.urlClearBtn)
+        topModeBtn = findViewById(R.id.topModeBtn)
         progress = findViewById(R.id.progress)
         findBar = findViewById(R.id.findBar)
         findInput = findViewById(R.id.findInput)
@@ -595,6 +633,8 @@ class MainActivity : AppCompatActivity() {
         homeClock = findViewById(R.id.homeClock)
         homeDate = findViewById(R.id.homeDate)
         homeSearch = findViewById(R.id.homeSearch)
+        homeSearchClearBtn = findViewById(R.id.homeSearchClearBtn)
+        homePasteGoBtn = findViewById(R.id.homePasteGoBtn)
         homeUpdateBanner = findViewById(R.id.homeUpdateBanner)
 
         tabsRegularHeader = findViewById(R.id.tabsRegularHeader)
@@ -602,10 +642,14 @@ class MainActivity : AppCompatActivity() {
         regularTabsEmptyText = findViewById(R.id.regularTabsEmptyText)
         privateTabsEmptyText = findViewById(R.id.privateTabsEmptyText)
         closeAllPrivateBtn = findViewById(R.id.closeAllPrivateBtn)
+        reopenTabBtn = findViewById(R.id.reopenTabBtn)
+        closeAllRegularBtn = findViewById(R.id.closeAllRegularBtn)
         dlEmptyText = findViewById(R.id.dlEmptyText)
         histEmptyText = findViewById(R.id.histEmptyText)
         dlUrlInput = findViewById(R.id.dlUrlInput)
         histSearch = findViewById(R.id.histSearch)
+        histClearBtn = findViewById(R.id.histClearBtn)
+        toastPill = findViewById(R.id.toastPill)
 
         shieldSummary = findViewById(R.id.shieldSummary)
         blockedLogText = findViewById(R.id.blockedLogText)
@@ -667,16 +711,20 @@ class MainActivity : AppCompatActivity() {
         railHistory.isSelected = screen == Screen.HISTORY
         railShield.isSelected = screen == Screen.SHIELD
         railSettings.isSelected = screen == Screen.SETTINGS
+        updateRailDimming()
 
         val showRail = !(screen == Screen.BROWSE && autoHideRail())
         navRail.visibility = if (showRail) View.VISIBLE else View.GONE
         railDivider.visibility = navRail.visibility
         if (screen != Screen.BROWSE) cursor.visibility = View.GONE
+        updateAdaptiveHints()
+        updatePrivateModeVisuals()
 
         when (screen) {
             Screen.HOME -> {
                 updateClockAndGreeting()
                 updateShieldUi()
+                refreshPasteGoChip()
                 if (!navRail.hasFocus() && !screenHome.hasFocus()) {
                     homeSearch.requestFocus()
                 }
@@ -684,6 +732,7 @@ class MainActivity : AppCompatActivity() {
             Screen.BROWSE -> {
                 web.requestFocus()
                 updateNavButtons()
+                updateSecurityBadge(web.url)
             }
             Screen.TABS -> {
                 refreshTabsUi()
@@ -718,6 +767,72 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateRailDimming() {
+        val items = listOf(railHome, railBrowse, railTabs, railDownloads, railHistory, railShield, railSettings)
+        items.forEach { it.alpha = if (it.isSelected || it.hasFocus()) 1f else 0.72f }
+    }
+
+    private fun updateAdaptiveHints() {
+        val priv = isIncognito()
+        val eng = searchPreset().name
+        homeSearch.hint = if (priv) "Private search — nothing saved" else "Search $eng or enter website URL"
+        urlBar.hint = if (priv) "Private search — nothing saved" else "Search $eng or enter address"
+    }
+
+    private fun updatePrivateModeVisuals() {
+        val priv = isIncognito()
+        val dividerColor = if (priv) {
+            androidx.core.content.ContextCompat.getColor(this, R.color.incognito)
+        } else {
+            themeColor(R.attr.ptHairline)
+        }
+        topBarDivider.setBackgroundColor(dividerColor)
+    }
+
+    private fun updateSecurityBadge(rawUrl: String?) {
+        val u = (rawUrl ?: "").trim()
+        when {
+            isIncognito() -> {
+                urlSecurityBadge.text = "🕵"
+                urlSecurityBadge.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.incognito))
+                urlSecurityBadge.visibility = View.VISIBLE
+            }
+            u.startsWith("https://", ignoreCase = true) -> {
+                urlSecurityBadge.text = "🔒"
+                urlSecurityBadge.setTextColor(themeColor(R.attr.ptGood))
+                urlSecurityBadge.visibility = View.VISIBLE
+            }
+            u.startsWith("http://", ignoreCase = true) -> {
+                urlSecurityBadge.text = "⚠"
+                urlSecurityBadge.setTextColor(themeColor(R.attr.ptWarn))
+                urlSecurityBadge.visibility = View.VISIBLE
+            }
+            else -> urlSecurityBadge.visibility = View.GONE
+        }
+    }
+
+    private fun readClipboardText(): String {
+        return try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return ""
+            val clip = cm.primaryClip ?: return ""
+            if (clip.itemCount <= 0) return ""
+            clip.getItemAt(0).coerceToText(this)?.toString()?.trim().orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun refreshPasteGoChip() {
+        val clip = readClipboardText()
+        if (clip.isNotEmpty()) {
+            val preview = if (clip.length > 26) clip.take(24) + "…" else clip
+            homePasteGoBtn.text = "Paste & Go: $preview"
+            homePasteGoBtn.visibility = View.VISIBLE
+        } else {
+            homePasteGoBtn.visibility = View.GONE
+        }
+    }
+
     private fun regularTabEntries(): List<Pair<Int, TabItem>> =
         tabs.mapIndexedNotNull { idx, t -> if (!t.incognito) idx to t else null }
 
@@ -732,6 +847,8 @@ class MainActivity : AppCompatActivity() {
         regularTabsEmptyText.visibility = if (regCount == 0) View.VISIBLE else View.GONE
         privateTabsEmptyText.visibility = if (privCount == 0) View.VISIBLE else View.GONE
         closeAllPrivateBtn.visibility = if (privCount > 0) View.VISIBLE else View.GONE
+        closeAllRegularBtn.visibility = if (regCount > 1) View.VISIBLE else View.GONE
+        reopenTabBtn.visibility = if (lastClosedTab != null && tabs.size < MAX_TABS) View.VISIBLE else View.GONE
         tabsAdapter.notifyDataSetChanged()
         privateTabsAdapter.notifyDataSetChanged()
     }
@@ -753,6 +870,8 @@ class MainActivity : AppCompatActivity() {
                 activeTab = idx
                 updateBadges()
                 applyPrivacyModeForActiveTab()
+                updateAdaptiveHints()
+                updatePrivateModeVisuals()
                 val t = tabs[idx]
                 if (t.url.isBlank()) switchScreen(Screen.HOME) else loadUrlOrSearch(t.url)
             }
@@ -760,6 +879,9 @@ class MainActivity : AppCompatActivity() {
         val closeTabHandler: (Int) -> Unit = { idx ->
             if (tabs.size > 1 && idx in tabs.indices) {
                 val closed = tabs.removeAt(idx)
+                if (!closed.incognito && closed.url.isNotBlank()) {
+                    lastClosedTab = TabItem(closed.title, closed.url, false, null)
+                }
                 try {
                     closed.preview?.takeIf { !it.isRecycled }?.recycle()
                 } catch (_: Exception) {
@@ -899,6 +1021,8 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageStarted(v: WebView, url: String?, f: Bitmap?) {
                 isLoading = true
+                readerModeOn = false
+                pageMuted = false
                 pageHost = Uri.parse(url ?: "").host ?: ""
                 blockedPage.set(0)
                 blockedDomainsPage.clear()
@@ -907,9 +1031,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 progress.visibility = View.VISIBLE
                 reloadBtn.setImageResource(R.drawable.ic_stop)
-                if (url != null) {
+                if (url != null && !url.startsWith("data:")) {
                     if (!urlBar.hasFocus()) urlBar.setText(url)
                     tabs.getOrNull(activeTab)?.url = url
+                    updateSecurityBadge(url)
                 }
                 updateShieldUi()
                 updateNavButtons()
@@ -938,11 +1063,24 @@ class MainActivity : AppCompatActivity() {
                     }
                     saveTabs()
                     if (!isIncognito()) recordHistory(title, url)
+                    updateSecurityBadge(url)
                 }
                 prefs.edit().putInt("total", totalBlocked.get()).apply()
                 captureActiveTabPreview()
                 updateShieldUi()
                 updateNavButtons()
+            }
+
+            override fun onReceivedError(
+                v: WebView,
+                request: WebResourceRequest,
+                error: android.webkit.WebResourceError
+            ) {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M && request.isForMainFrame) {
+                    val failing = request.url?.toString() ?: ""
+                    val desc = error.description?.toString() ?: "Could not load page"
+                    showThemedErrorPage(v, failing, desc)
+                }
             }
 
             override fun onReceivedSslError(v: WebView, handler: SslErrorHandler, error: SslError) {
@@ -1164,10 +1302,130 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showThemedErrorPage(v: WebView, failingUrl: String, reason: String) {
+        val bgHex = String.format("#%06X", 0xFFFFFF and themeColor(R.attr.ptBg))
+        val surfaceHex = String.format("#%06X", 0xFFFFFF and themeColor(R.attr.ptSurface))
+        val inkHex = String.format("#%06X", 0xFFFFFF and themeColor(R.attr.ptInk))
+        val muteHex = String.format("#%06X", 0xFFFFFF and themeColor(R.attr.ptMute))
+        val safeUrl = failingUrl.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+        val safeReason = reason.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        val html = """
+            <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+            <style>
+              body{margin:0;background:$bgHex;color:$inkHex;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;box-sizing:border-box}
+              .card{background:$surfaceHex;border:1px solid rgba(128,128,128,.25);border-radius:16px;max-width:540px;width:100%;padding:28px;text-align:center}
+              h2{margin:0 0 8px;font-size:22px}
+              p{margin:6px 0;color:$muteHex;font-size:14px;word-break:break-word}
+              a{display:inline-block;margin-top:18px;background:$inkHex;color:$bgHex;text-decoration:none;font-weight:700;padding:10px 22px;border-radius:10px;font-size:14px}
+            </style></head><body><div class="card">
+              <h2>Can't reach this page</h2>
+              <p>$safeUrl</p>
+              <p>$safeReason</p>
+              <a href="$safeUrl">Retry</a>
+            </div></body></html>
+        """.trimIndent()
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed) {
+                v.loadDataWithBaseURL(null, html, "text/html", "utf-8", failingUrl)
+            }
+        }
+    }
+
+    private fun toggleScrollMode() {
+        scrollMode = !scrollMode
+        stopCursorMove()
+        topModeBtn.text = if (scrollMode) "⇅" else "↖"
+        cursor.visibility = if (!scrollMode && web.hasFocus() && currentScreen == Screen.BROWSE && customView == null) View.VISIBLE else View.GONE
+        toast(if (scrollMode) "Direct Scroll mode (D-Pad scrolls page)" else "Cursor mode (D-Pad moves pointer)")
+    }
+
+    private fun togglePageMute() {
+        pageMuted = !pageMuted
+        val mutedJs = if (pageMuted) "true" else "false"
+        web.evaluateJavascript(
+            "(function(){document.querySelectorAll('video,audio').forEach(function(m){m.muted=$mutedJs;});})();",
+            null
+        )
+        toast(if (pageMuted) "Tab muted" else "Tab unmuted")
+    }
+
+    private fun toggleReaderMode() {
+        readerModeOn = !readerModeOn
+        if (!readerModeOn) {
+            web.evaluateJavascript(
+                "(function(){var r=document.getElementById('prism-reader');if(r)r.remove();})();",
+                null
+            )
+            toast("Exited Reader mode")
+            return
+        }
+        val bgHex = String.format("#%06X", 0xFFFFFF and themeColor(R.attr.ptBg))
+        val inkHex = String.format("#%06X", 0xFFFFFF and themeColor(R.attr.ptInk))
+        val muteHex = String.format("#%06X", 0xFFFFFF and themeColor(R.attr.ptMute))
+        web.evaluateJavascript(
+            "(function(){try{if(document.getElementById('prism-reader'))return;" +
+                "var src=document.querySelector('article,main,[role=main]')||document.body;" +
+                "var t=(document.title||'').trim();" +
+                "var txt=(src.innerText||'').split(/\\n+/).filter(function(l){return l.trim().length>25;});" +
+                "var ov=document.createElement('div');ov.id='prism-reader';" +
+                "ov.style.cssText='position:fixed;inset:0;z-index:2147483647;overflow:auto;background:$bgHex;color:$inkHex;padding:48px 14%;font:20px/1.65 system-ui,sans-serif;box-sizing:border-box';" +
+                "var h=document.createElement('h1');h.textContent=t;h.style.cssText='margin:0 0 24px;font-size:30px;line-height:1.25';ov.appendChild(h);" +
+                "if(txt.length===0){var p=document.createElement('p');p.textContent='No article text detected on this page.';p.style.color='$muteHex';ov.appendChild(p);}" +
+                "else{txt.forEach(function(line){var p=document.createElement('p');p.textContent=line.trim();p.style.margin='0 0 18px';ov.appendChild(p);});}" +
+                "document.body.appendChild(ov);}catch(e){}})();",
+            null
+        )
+        toast("Reader mode enabled")
+    }
+
+    private fun hardReload() {
+        val u = web.url ?: ""
+        if (u.isNotEmpty() && u.startsWith("http")) {
+            web.clearCache(false)
+            web.loadUrl(u)
+            toast("Hard reloading…")
+        } else {
+            web.reload()
+        }
+    }
+
+    private fun reopenLastClosedTab() {
+        val last = lastClosedTab ?: return toast("No closed tab to reopen")
+        if (tabs.size >= MAX_TABS) return toast("Maximum $MAX_TABS tabs reached")
+        lastClosedTab = null
+        tabs.add(last)
+        activeTab = tabs.lastIndex
+        saveTabs()
+        updateBadges()
+        applyPrivacyModeForActiveTab()
+        loadUrlOrSearch(last.url)
+        toast("Reopened \"${last.title}\"")
+    }
+
     private fun setupTopBar() {
         backBtn.setOnClickListener { goBackInWeb() }
         forwardBtn.setOnClickListener { if (web.canGoForward()) web.goForward() }
         reloadBtn.setOnClickListener { if (isLoading) web.stopLoading() else web.reload() }
+        reloadBtn.setOnLongClickListener {
+            hardReload()
+            true
+        }
+        topModeBtn.setOnClickListener { toggleScrollMode() }
+        urlClearBtn.setOnClickListener {
+            urlBar.setText("")
+            urlBar.requestFocus()
+        }
+        urlBar.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                urlClearBtn.visibility = if (urlBar.hasFocus() && !s.isNullOrEmpty()) View.VISIBLE else View.GONE
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        urlBar.setOnFocusChangeListener { _, hasFocus ->
+            urlClearBtn.visibility = if (hasFocus && !urlBar.text.isNullOrEmpty()) View.VISIBLE else View.GONE
+            if (hasFocus) urlSecurityBadge.visibility = View.GONE else updateSecurityBadge(web.url)
+        }
         topShieldBtn.setOnClickListener { showShieldPopup() }
         topShieldBtn.setOnLongClickListener {
             val next = !adsOn()
@@ -1227,6 +1485,12 @@ class MainActivity : AppCompatActivity() {
                 toast(if (paused) "Shield resumed on $reg" else "Shield paused on $reg")
                 if (!web.url.isNullOrEmpty()) web.reload()
             }
+            options.add("Reset & hard reload $reg")
+            actions.add {
+                WebStorage.getInstance().deleteOrigin("https://$pageHost")
+                WebStorage.getInstance().deleteOrigin("http://$pageHost")
+                hardReload()
+            }
         }
 
         options.add("Update Shield filters (${engine.count()} rules • $updatedLabel)")
@@ -1247,29 +1511,39 @@ class MainActivity : AppCompatActivity() {
         val menu = androidx.appcompat.widget.PopupMenu(this, anchor)
         menu.menu.add(0, 1, 1, "New tab")
         menu.menu.add(0, 2, 2, "New private tab")
-        menu.menu.add(0, 12, 3, "Shield  (${if (on) "ON • ${blockedPage.get()}" else "OFF"})")
-        menu.menu.add(0, 3, 4, "Find in page")
-        menu.menu.add(0, 4, 5, "Zoom  (${zoomPercent}%)")
-        menu.menu.add(0, 5, 6, "Desktop site").apply {
+        if (lastClosedTab != null) menu.menu.add(0, 14, 3, "Reopen closed tab")
+        menu.menu.add(0, 12, 4, "Shield  (${if (on) "ON • ${blockedPage.get()}" else "OFF"})")
+        menu.menu.add(0, 15, 5, if (scrollMode) "Switch to Cursor mode" else "Switch to Scroll mode")
+        menu.menu.add(0, 16, 6, if (readerModeOn) "Exit Reader mode" else "Reader mode")
+        menu.menu.add(0, 17, 7, if (pageMuted) "Unmute tab" else "Mute tab")
+        menu.menu.add(0, 3, 8, "Find in page")
+        menu.menu.add(0, 4, 9, "Zoom  (${zoomPercent}%)")
+        menu.menu.add(0, 5, 10, "Desktop site").apply {
             isCheckable = true
             isChecked = desktopMode()
         }
-        menu.menu.add(0, 6, 7, "Darken bright sites").apply {
+        menu.menu.add(0, 6, 11, "Darken bright sites").apply {
             isCheckable = true
             isChecked = darkWebOn()
         }
-        menu.menu.add(0, 7, 8, "Downloads")
-        menu.menu.add(0, 8, 9, "History")
-        menu.menu.add(0, 9, 10, "Copy page URL")
-        menu.menu.add(0, 10, 11, if (navRail.visibility == View.VISIBLE) "Hide sidebar" else "Show sidebar")
-        menu.menu.add(0, 11, 12, "Settings")
-        menu.menu.add(0, 13, 13, "Exit Prism Browser")
+        menu.menu.add(0, 18, 12, "Hard reload")
+        menu.menu.add(0, 7, 13, "Downloads")
+        menu.menu.add(0, 8, 14, "History")
+        menu.menu.add(0, 9, 15, "Copy page URL")
+        menu.menu.add(0, 10, 16, if (navRail.visibility == View.VISIBLE) "Hide sidebar" else "Show sidebar")
+        menu.menu.add(0, 11, 17, "Settings")
+        menu.menu.add(0, 13, 18, "Exit Prism Browser")
 
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> createNewTab(false)
                 2 -> createNewTab(true)
+                14 -> reopenLastClosedTab()
                 12 -> showShieldPopup()
+                15 -> toggleScrollMode()
+                16 -> toggleReaderMode()
+                17 -> togglePageMute()
+                18 -> hardReload()
                 3 -> openFindBar()
                 4 -> openZoomBar()
                 5 -> {
@@ -1293,7 +1567,7 @@ class MainActivity : AppCompatActivity() {
                         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                         cm.setPrimaryClip(android.content.ClipData.newPlainText("URL", u))
                         toast("URL copied")
-                    }
+                    } else toast("No page URL yet")
                 }
                 10 -> toggleRail()
                 11 -> switchScreen(Screen.SETTINGS)
@@ -1324,9 +1598,80 @@ class MainActivity : AppCompatActivity() {
         else if (currentScreen == Screen.BROWSE) web.requestFocus()
     }
 
+    private fun showAddPinDialog() {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = dp(18)
+            setPadding(pad, dp(10), pad, 0)
+        }
+        val nameInput = EditText(this).apply {
+            hint = "Site name (e.g. YouTube)"
+            isSingleLine = true
+        }
+        val urlInput = EditText(this).apply {
+            hint = "https://example.com"
+            isSingleLine = true
+        }
+        box.addView(nameInput)
+        box.addView(urlInput)
+        dialogBuilder()
+            .setTitle("Pin a site")
+            .setView(box)
+            .setPositiveButton("Pin") { _, _ ->
+                val rawUrl = urlInput.text.toString().trim()
+                if (rawUrl.isEmpty()) {
+                    toast("Enter a website URL")
+                    return@setPositiveButton
+                }
+                val finalUrl = if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) rawUrl else "https://$rawUrl"
+                val host = Uri.parse(finalUrl).host?.removePrefix("www.") ?: finalUrl
+                val name = nameInput.text.toString().trim().ifEmpty { host }.take(20)
+                if (bookmarks.any { it.url.equals(finalUrl, ignoreCase = true) }) {
+                    toast("Already pinned")
+                } else {
+                    bookmarks.add(Bookmark(name, finalUrl))
+                    saveBookmarks()
+                    bookmarksAdapter.notifyDataSetChanged()
+                    toast("Pinned \"$name\"")
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun setupHomeControls() {
         findViewById<Button>(R.id.homeGoBtn).setOnClickListener { loadUrlOrSearch(homeSearch.text.toString()) }
         findViewById<ImageButton>(R.id.homeVoiceBtn).setOnClickListener { launchVoiceSearch() }
+        homeSearchClearBtn.setOnClickListener {
+            homeSearch.setText("")
+            homeSearch.requestFocus()
+        }
+        homeSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                homeSearchClearBtn.visibility = if (!s.isNullOrEmpty()) View.VISIBLE else View.GONE
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        homePasteGoBtn.setOnClickListener {
+            val clip = readClipboardText()
+            if (clip.isNotEmpty()) loadUrlOrSearch(clip)
+        }
+        val chipIds = listOf(
+            R.id.chipDotCom to ".com",
+            R.id.chipDotIn to ".in",
+            R.id.chipDotOrg to ".org",
+            R.id.chipDotNet to ".net"
+        )
+        chipIds.forEach { (id, suffix) ->
+            findViewById<View>(id).setOnClickListener {
+                val cur = homeSearch.text.toString()
+                homeSearch.setText(cur + suffix)
+                homeSearch.setSelection(homeSearch.text.length)
+                homeSearch.requestFocus()
+            }
+        }
+        findViewById<View>(R.id.homeAddPinBtn).setOnClickListener { showAddPinDialog() }
         homeSearch.setOnEditorActionListener { v, a, _ ->
             if (a == EditorInfo.IME_ACTION_GO || a == EditorInfo.IME_NULL) {
                 loadUrlOrSearch(v.text.toString())
@@ -1337,6 +1682,24 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.newTabBtn).setOnClickListener { createNewTab(false) }
         findViewById<Button>(R.id.newIncognitoBtn).setOnClickListener { createNewTab(true) }
+        reopenTabBtn.setOnClickListener { reopenLastClosedTab() }
+        closeAllRegularBtn.setOnClickListener {
+            val keep = tabs.filter { it.incognito }
+            tabs.filter { !it.incognito }.forEach { t ->
+                try { t.preview?.takeIf { !it.isRecycled }?.recycle() } catch (_: Exception) {}
+                t.preview = null
+            }
+            tabs.clear()
+            tabs.addAll(keep)
+            tabs.add(0, TabItem("Home", ""))
+            activeTab = 0
+            saveTabs()
+            updateBadges()
+            applyPrivacyModeForActiveTab()
+            refreshTabsUi()
+            toast("Closed all regular tabs")
+            findViewById<View>(R.id.newTabBtn).requestFocus()
+        }
         closeAllPrivateBtn.setOnClickListener {
             val privTabs = tabs.filter { it.incognito }
             if (privTabs.isEmpty()) return@setOnClickListener
@@ -1390,13 +1753,26 @@ class MainActivity : AppCompatActivity() {
             refreshHistoryFilter("")
             toast("History cleared")
         }
+        histClearBtn.setOnClickListener {
+            histSearch.setText("")
+            histSearch.requestFocus()
+        }
         histSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                refreshHistoryFilter(s?.toString() ?: "")
+                val q = s?.toString() ?: ""
+                histClearBtn.visibility = if (q.isNotEmpty()) View.VISIBLE else View.GONE
+                refreshHistoryFilter(q)
             }
             override fun afterTextChanged(s: Editable?) = Unit
         })
+    }
+
+    private fun setZoomExact(target: Int) {
+        zoomPercent = target.coerceIn(70, 180)
+        web.settings.textZoom = zoomPercent
+        prefs.edit().putInt("zoom", zoomPercent).apply()
+        zoomBarLabel.text = "$zoomPercent%"
     }
 
     private fun setupFindBar() {
@@ -1420,12 +1796,11 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.zoomBarOut).setOnClickListener { changeZoom(-10) }
         findViewById<Button>(R.id.zoomBarIn).setOnClickListener { changeZoom(10) }
-        findViewById<Button>(R.id.zoomBarReset).setOnClickListener {
-            zoomPercent = 100
-            web.settings.textZoom = 100
-            prefs.edit().putInt("zoom", 100).apply()
-            zoomBarLabel.text = "100%"
-        }
+        findViewById<Button>(R.id.zoomPreset85).setOnClickListener { setZoomExact(85) }
+        findViewById<Button>(R.id.zoomPreset100).setOnClickListener { setZoomExact(100) }
+        findViewById<Button>(R.id.zoomPreset125).setOnClickListener { setZoomExact(125) }
+        findViewById<Button>(R.id.zoomPreset150).setOnClickListener { setZoomExact(150) }
+        findViewById<Button>(R.id.zoomBarReset).setOnClickListener { setZoomExact(100) }
         findViewById<Button>(R.id.zoomBarClose).setOnClickListener { closeZoomBar() }
     }
 
@@ -1435,7 +1810,33 @@ class MainActivity : AppCompatActivity() {
         findInput.requestFocus()
     }
 
+    private fun applySwitchThemeTints() {
+        val accent = themeColor(R.attr.ptAccent)
+        val hairline = themeColor(R.attr.ptHairline)
+        val mute = themeColor(R.attr.ptMute)
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        val thumbColors = android.content.res.ColorStateList(states, intArrayOf(accent, mute))
+        val trackColors = android.content.res.ColorStateList(
+            states,
+            intArrayOf(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 110), hairline)
+        )
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            listOf(
+                swAds, swSite, swCos, swGuard, swStrictRedirect,
+                swDarkWeb, swDesktop, swAutoHide, swRestoreTabs,
+                swAskDownload, swJs, swThirdCookies, swBlockImages
+            ).forEach { sw ->
+                try {
+                    sw.thumbTintList = thumbColors
+                    sw.trackTintList = trackColors
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
     private fun setupShieldAndSettings() {
+        applySwitchThemeTints()
         swAds.isChecked = adsOn()
         swCos.isChecked = prefs.getBoolean("cos", true)
         swGuard.isChecked = prefs.getBoolean("guard", true)
@@ -2496,6 +2897,82 @@ class MainActivity : AppCompatActivity() {
             return super.dispatchKeyEvent(e)
         }
 
+        // USB/Bluetooth keyboard shortcuts
+        if (e.action == KeyEvent.ACTION_DOWN) {
+            if (e.isCtrlPressed) {
+                when (e.keyCode) {
+                    KeyEvent.KEYCODE_T -> { createNewTab(false); return true }
+                    KeyEvent.KEYCODE_N -> { createNewTab(e.isShiftPressed); return true }
+                    KeyEvent.KEYCODE_W -> {
+                        if (tabs.size > 1) {
+                            val idx = activeTab
+                            val closed = tabs.removeAt(idx)
+                            if (!closed.incognito && closed.url.isNotBlank()) {
+                                lastClosedTab = TabItem(closed.title, closed.url, false, null)
+                            }
+                            try { closed.preview?.takeIf { !it.isRecycled }?.recycle() } catch (_: Exception) {}
+                            closed.preview = null
+                            activeTab = activeTab.coerceAtMost(tabs.lastIndex)
+                            saveTabs(); updateBadges(); applyPrivacyModeForActiveTab()
+                            if (currentScreen == Screen.TABS) refreshTabsUi()
+                            else if (tabs[activeTab].url.isBlank()) switchScreen(Screen.HOME)
+                            else loadUrlOrSearch(tabs[activeTab].url)
+                        }
+                        return true
+                    }
+                    KeyEvent.KEYCODE_L -> {
+                        if (currentScreen == Screen.HOME) homeSearch.requestFocus()
+                        else { urlBar.requestFocus(); urlBar.selectAll() }
+                        return true
+                    }
+                    KeyEvent.KEYCODE_F -> { if (currentScreen == Screen.BROWSE) { openFindBar(); return true } }
+                    KeyEvent.KEYCODE_R -> { if (currentScreen == Screen.BROWSE) { if (e.isShiftPressed) hardReload() else web.reload(); return true } }
+                    KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS -> { changeZoom(10); return true }
+                    KeyEvent.KEYCODE_MINUS -> { changeZoom(-10); return true }
+                    KeyEvent.KEYCODE_0 -> { setZoomExact(100); return true }
+                }
+            }
+            if (e.isAltPressed && currentScreen == Screen.BROWSE) {
+                when (e.keyCode) {
+                    KeyEvent.KEYCODE_DPAD_LEFT -> { goBackInWeb(); return true }
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> { if (web.canGoForward()) web.goForward(); return true }
+                }
+            }
+            if (e.keyCode == KeyEvent.KEYCODE_F5 && currentScreen == Screen.BROWSE) {
+                if (e.isShiftPressed) hardReload() else web.reload()
+                return true
+            }
+            // Home number-key shortcuts: 1-8 open pinned sites, 0 focuses search
+            if (currentScreen == Screen.HOME && !homeSearch.hasFocus()) {
+                when (e.keyCode) {
+                    KeyEvent.KEYCODE_0 -> { homeSearch.requestFocus(); return true }
+                    in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> {
+                        val idx = e.keyCode - KeyEvent.KEYCODE_1
+                        val bm = bookmarks.getOrNull(idx)
+                        if (bm != null) { loadUrlOrSearch(bm.url); return true }
+                    }
+                }
+            }
+            // CH+/CH- & Page Up/Down smooth page scrolling while browsing
+            if (currentScreen == Screen.BROWSE && !urlBar.hasFocus()) {
+                val pageStep = (web.height * 0.8f).toInt().coerceAtLeast(dp(240))
+                when (e.keyCode) {
+                    KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> {
+                        web.scrollBy(0, -pageStep)
+                        return true
+                    }
+                    KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> {
+                        web.scrollBy(0, pageStep)
+                        return true
+                    }
+                    KeyEvent.KEYCODE_PROG_YELLOW -> {
+                        toggleScrollMode()
+                        return true
+                    }
+                }
+            }
+        }
+
         if (e.keyCode == KeyEvent.KEYCODE_MENU && e.action == KeyEvent.ACTION_DOWN) {
             stopCursorMove()
             toggleRail()
@@ -2511,6 +2988,33 @@ class MainActivity : AppCompatActivity() {
         )
         val isClick = e.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || e.keyCode == KeyEvent.KEYCODE_ENTER
         if (!isDir && !isClick) return super.dispatchKeyEvent(e)
+
+        // Direct Scroll Mode: D-Pad directly scrolls the page; LEFT at top or UP at top accesses rail/URL bar
+        if (scrollMode) {
+            if (e.action != KeyEvent.ACTION_DOWN) return true
+            val vStep = dp(90)
+            val hStep = dp(90)
+            when (e.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP -> {
+                    if (web.canScrollVertically(-1)) web.scrollBy(0, -vStep)
+                    else urlBar.requestFocus()
+                }
+                KeyEvent.KEYCODE_DPAD_DOWN -> web.scrollBy(0, vStep)
+                KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    if (web.canScrollHorizontally(-1)) web.scrollBy(-hStep, 0)
+                    else {
+                        navRail.visibility = View.VISIBLE
+                        railDivider.visibility = View.VISIBLE
+                        railBrowse.requestFocus()
+                    }
+                }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> web.scrollBy(hStep, 0)
+                else -> {
+                    if (e.repeatCount == 0) toggleScrollMode()
+                }
+            }
+            return true
+        }
 
         if (isDir) {
             if (e.action == KeyEvent.ACTION_DOWN) {
@@ -2541,6 +3045,7 @@ class MainActivity : AppCompatActivity() {
         stopCursorMove()
         when {
             customView != null -> web.webChromeClient?.onHideCustomView()
+            readerModeOn -> toggleReaderMode()
             findBar.visibility == View.VISIBLE -> {
                 findBar.visibility = View.GONE
                 web.clearMatches()
@@ -2548,11 +3053,34 @@ class MainActivity : AppCompatActivity() {
             }
             zoomBar.visibility == View.VISIBLE -> closeZoomBar()
             urlBar.hasFocus() -> web.requestFocus()
-            currentScreen == Screen.BROWSE && web.canGoBack() -> web.goBack()
+            currentScreen == Screen.BROWSE -> {
+                val now = SystemClock.uptimeMillis()
+                if (now - lastBackPressedMs < 400L) {
+                    lastBackPressedMs = 0L
+                    switchScreen(Screen.HOME)
+                } else {
+                    lastBackPressedMs = now
+                    if (web.canGoBack()) web.goBack() else switchScreen(Screen.HOME)
+                }
+            }
             currentScreen != Screen.HOME -> switchScreen(Screen.HOME)
             else -> confirmExit()
         }
     }
 
-    private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
+    private fun toast(t: String) {
+        runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
+            try {
+                toastPill.animate().cancel()
+                toastPill.text = t
+                toastPill.alpha = 1f
+                toastPill.visibility = View.VISIBLE
+                mainHandler.removeCallbacks(toastHideRunnable)
+                mainHandler.postDelayed(toastHideRunnable, 2200L)
+            } catch (_: Exception) {
+                Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 }

@@ -1,7 +1,7 @@
 # Prism Browser
 
 <p align="center">
-  <strong>A calm, fast, ad-blocking Android TV browser with smooth pointer controls, fullscreen video support, separate Regular & Private Tabs, 7 Light & Dark themes, built-in Downloads Manager, and Android 5.0–17 support.</strong>
+  <strong>A calm, fast, ad-blocking Android TV browser with smooth pointer & scroll controls, fullscreen video support, separate Regular & Private Tabs, 7 Light & Dark themes, built-in Downloads Manager, and Android 5.0–17 support.</strong>
 </p>
 
 <p align="center">
@@ -14,43 +14,40 @@
 
 ---
 
-**Prism Browser v7.0.0** (formerly *Prism TV*) delivers a Chromium/Brave-aligned browsing experience on Android TV: smooth 60fps pointer movement, proper fullscreen video remote handling, separate Regular and Private tab sections, non-nagging smart redirect protection, and hardened WebView security.
+**Prism Browser v7.1.0** (formerly *Prism TV*) delivers a calm, Chromium/Brave-aligned Android TV browsing experience with smooth 60fps cursor and Direct Scroll modes, full TV remote & keyboard shortcuts, separate Regular and Private tab sections, smart non-nagging redirects, Reader Mode, themed floating notifications, and hardened WebView security.
 
 > **Using Android 4.x or an ultra-low-RAM TV box?**
 > Install [**Prism TV v3.0.0 (`77 KB`)**](https://github.com/imursatyam/LumenTV/releases/tag/v3.0.0), which uses zero extra libraries.
 
-## What's New in v7.0.0
+## What's New in v7.1.0
 
-- **Renamed to Prism Browser:** Cleaner browser branding with the **Browser** suffix (keeps package ID `tv.lumen.browser` so upgrades work seamlessly).
-- **Smooth 60fps Cursor & Hover:** Replaced choppy pixel-step jumps with density-scaled frame-animated movement, smooth acceleration, hover events (`ACTION_HOVER_MOVE`), click pulse feedback, and smoother edge scrolling.
-- **Fullscreen Video & Remote Fixes:** Volume Up / Down / Mute keys always pass straight to the TV system; added hardware media key support (Play/Pause/Rewind/Fast-Forward); enabled immersive fullscreen + `FLAG_KEEP_SCREEN_ON`; locked background focus so D-Pad never jumps to hidden sidebar/toolbar buttons; added an auto-hiding fullscreen cursor overlay for video controls.
-- **Separate Tabs & Private Tabs Sections:** The Tabs screen now cleanly separates **Tabs** and **Private Tabs** with independent counts, empty states, and a **Close all private** button.
-- **Smart Chromium-Style Redirects:** Legitimate user clicks to non-blocked websites now open directly without nagging "Allow / Block" popups every time. Known ad/popunder hosts and unrequested background auto-redirects are still blocked automatically. Added an optional **Ask before opening other sites (strict mode)** switch in Shield (with an **Always allow** button).
-- **UI Focus & Dialog Polish:** Switching screens now reliably places focus on the active screen, bookmark cards no longer clip on focus zoom, the soft keyboard hides automatically on navigation, JS `alert`/`confirm`/`prompt` dialogs match your active theme, and the temporary popup `WebView` has JS disabled.
-- **Auto-Release CI Workflow:** Pushing to `main` automatically builds, tests, reads `versionName` from Gradle, and publishes a GitHub Release with `PrismBrowser-v<version>.apk`.
+- **UI & Theme Polish:** Private-mode violet top-bar divider & hint, theme-matched `Switch` thumb/track tints (API 23+ guarded), soft dimming of inactive rail items, tabular numerals on clock/counters, fading scroll edges, HTTPS/HTTP/Private badge in the address bar, and sleek themed floating toast pills.
+- **Usability & Quick Controls:** Clear (`×`) buttons inside URL, Home Search, and History inputs; one-tap **Paste & Go** clipboard chip; quick domain chips (`.com`, `.in`, `.org`, `.net`); **+ Pin site** button on Home; **Zoom presets** (`85%`, `100%`, `125%`, `150%`); **Close all regular tabs** & **Reopen closed tab**; **Reader Mode** & **Mute tab** toggles.
+- **TV Remote & Keyboard Shortcuts:** **Cursor ↔ Direct Scroll** mode toggle (`↖`/`⇅` button or Yellow key), `CH+/CH-` & `PAGE_UP/DOWN` scrolling, Home number keys (`1`–`9` open pinned sites, `0` focuses search), double-press `Back` to jump Home, and USB/Bluetooth keyboard shortcuts (`Ctrl+T`, `Ctrl+N`, `Ctrl+Shift+N`, `Ctrl+W`, `Ctrl+L`, `Ctrl+F`, `Ctrl+R`, `F5`, `Alt+Left/Right`, `Ctrl+±/0`).
+- **Glitch Fixes & System Integration:** Custom themed offline/error page with Retry (`onReceivedError` main frame only), `ACTION_VIEW` intent filter for opening `http`/`https` links from other TV apps, hard reload / reset single site data in Shield popup, and stricter lifecycle/null safety.
 
 ## Install
 
-1. **Android 5.0 – 17 (recommended):** Download `PrismBrowser-v7.0.0.apk` from [**Latest Release**](https://github.com/imursatyam/LumenTV/releases/latest).
+1. **Android 5.0 – 17 (recommended):** Download `PrismBrowser-v7.1.0.apk` from [**Latest Release**](https://github.com/imursatyam/LumenTV/releases/latest).
 2. **Very old / Android 4.x TVs:** Download `PrismTV-v3.0.0.apk` (`77 KB`) from [**v3.0.0 Release**](https://github.com/imursatyam/LumenTV/releases/tag/v3.0.0).
 3. Sideload via ADB or your TV file manager:
    ```bash
-   adb install -r PrismBrowser-v7.0.0.apk
+   adb install -r PrismBrowser-v7.1.0.apk
    ```
 4. *(Optional)* Enable in-app system Private DNS switching:
    ```bash
    adb shell pm grant tv.lumen.browser android.permission.WRITE_SECURE_SETTINGS
    ```
 
-## Remote Controls
+## Remote & Keyboard Controls
 
 | Where | Action |
 | --- | --- |
-| **Home / Screens** | D-Pad moves between sidebar items and cards • `OK` selects • **Long-press `OK`** removes a pinned site |
-| **Web pages** | Hold arrows for smooth cursor glide • `OK` clicks • Push **`Left`** at left edge to open sidebar • Push **`Up`** at top edge to focus address bar |
+| **Home** | D-Pad moves between sidebar and cards • **`1`–`9`** opens pinned sites • **`0`** focuses search • **Long-press `OK`** removes a pinned site |
+| **Web pages** | Hold arrows for smooth cursor glide (or toggle **Direct Scroll** with **`↖`/`⇅`** / Yellow key) • **`CH+`/`CH-`** scrolls full page • `OK` clicks • **Double-press `Back`** jumps Home |
 | **Fullscreen Video** | **Volume Up / Down / Mute** always control TV volume • **Play/Pause/Rewind/FF** control video directly • Arrows show an auto-hiding pointer cursor • **Menu / Back** exits fullscreen |
+| **USB/BT Keyboard** | `Ctrl+T` new tab • `Ctrl+Shift+N` private tab • `Ctrl+W` close tab • `Ctrl+L` URL bar • `Ctrl+F` find • `Ctrl+R`/`F5` reload • `Alt+Left/Right` back/forward • `Ctrl+±/0` zoom |
 | **Menu key** | Shows / hides the left sidebar (or exits fullscreen video) |
-| **Back key** | Exits fullscreen → Closes Find/Zoom bar → Unfocuses URL bar → Previous page → Home → Exit prompt |
 
 ## License
 

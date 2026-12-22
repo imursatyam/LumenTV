@@ -120,22 +120,65 @@
                 <ImageButton android:id="@+id/forwardBtn" style="@style/BarIcon" android:contentDescription="Forward" android:src="@drawable/ic_forward" android:tint="?attr/ptInk" />
                 <ImageButton android:id="@+id/reloadBtn" style="@style/BarIcon" android:contentDescription="Reload" android:src="@drawable/ic_reload" android:tint="?attr/ptInk" />
 
+                <TextView
+                    android:id="@+id/urlSecurityBadge"
+                    android:layout_width="28dp"
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="4dp"
+                    android:gravity="center"
+                    android:text="🔒"
+                    android:textColor="?attr/ptMute"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
                 <EditText
                     android:id="@+id/urlBar"
                     android:layout_width="0dp"
                     android:layout_height="36dp"
-                    android:layout_marginEnd="6dp"
+                    android:layout_marginEnd="4dp"
                     android:layout_weight="1"
                     android:background="@drawable/hero_search_bg"
                     android:hint="Search or enter address"
                     android:imeOptions="actionGo"
                     android:inputType="textUri"
                     android:paddingLeft="12dp"
-                    android:paddingRight="12dp"
+                    android:paddingRight="10dp"
                     android:singleLine="true"
                     android:textColor="?attr/ptInk"
                     android:textColorHint="?attr/ptMute"
                     android:textSize="13sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/urlClearBtn"
+                    android:layout_width="28dp"
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/key_bg"
+                    android:contentDescription="Clear URL"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:padding="0dp"
+                    android:stateListAnimator="@null"
+                    android:text="×"
+                    android:textColor="?attr/ptMute"
+                    android:textSize="16sp"
+                    android:visibility="gone" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/topModeBtn"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/key_bg"
+                    android:contentDescription="Toggle Cursor or Scroll mode"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:padding="0dp"
+                    android:stateListAnimator="@null"
+                    android:text="↖"
+                    android:textColor="?attr/ptInk"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
 
                 <LinearLayout
                     android:id="@+id/topShieldBtn"
@@ -162,6 +205,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="5dp"
+                        android:fontFeatureSettings="tnum"
                         android:singleLine="true"
                         android:text="0"
                         android:textColor="?attr/ptInk"
@@ -175,6 +219,7 @@
                     android:layout_height="36dp"
                     android:layout_marginEnd="6dp"
                     android:background="@drawable/key_bg"
+                    android:fontFeatureSettings="tnum"
                     android:minWidth="0dp"
                     android:minHeight="0dp"
                     android:padding="0dp"
@@ -191,7 +236,11 @@
                 <ImageButton android:id="@+id/moreBtn" style="@style/BarIcon" android:layout_marginEnd="0dp" android:contentDescription="More options" android:src="@drawable/ic_more" android:tint="?attr/ptInk" />
             </LinearLayout>
 
-            <View android:layout_width="match_parent" android:layout_height="1dp" android:background="?attr/ptHairline" />
+            <View
+                android:id="@+id/topBarDivider"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="?attr/ptHairline" />
 
             <ProgressBar
                 android:id="@+id/progress"
@@ -259,7 +308,7 @@
                     <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/zoomBarOut"
                         style="@style/ActionPill"
-                        android:layout_width="40dp"
+                        android:layout_width="36dp"
                         android:layout_height="34dp"
                         android:paddingLeft="0dp"
                         android:paddingRight="0dp"
@@ -268,8 +317,9 @@
 
                     <TextView
                         android:id="@+id/zoomBarLabel"
-                        android:layout_width="60dp"
+                        android:layout_width="54dp"
                         android:layout_height="wrap_content"
+                        android:fontFeatureSettings="tnum"
                         android:gravity="center"
                         android:text="100%"
                         android:textColor="?attr/ptInk"
@@ -279,13 +329,57 @@
                     <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/zoomBarIn"
                         style="@style/ActionPill"
-                        android:layout_width="40dp"
+                        android:layout_width="36dp"
                         android:layout_height="34dp"
                         android:layout_marginEnd="6dp"
                         android:paddingLeft="0dp"
                         android:paddingRight="0dp"
                         android:text="+"
                         android:textSize="16sp" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/zoomPreset85"
+                        style="@style/ActionPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="4dp"
+                        android:paddingLeft="10dp"
+                        android:paddingRight="10dp"
+                        android:text="85%"
+                        android:textSize="12sp" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/zoomPreset100"
+                        style="@style/ActionPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="4dp"
+                        android:paddingLeft="10dp"
+                        android:paddingRight="10dp"
+                        android:text="100%"
+                        android:textSize="12sp" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/zoomPreset125"
+                        style="@style/ActionPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="4dp"
+                        android:paddingLeft="10dp"
+                        android:paddingRight="10dp"
+                        android:text="125%"
+                        android:textSize="12sp" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/zoomPreset150"
+                        style="@style/ActionPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="6dp"
+                        android:paddingLeft="10dp"
+                        android:paddingRight="10dp"
+                        android:text="150%"
+                        android:textSize="12sp" />
 
                     <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/zoomBarReset"
@@ -298,7 +392,7 @@
                     <androidx.appcompat.widget.AppCompatButton
                         android:id="@+id/zoomBarClose"
                         style="@style/ActionPill"
-                        android:layout_width="36dp"
+                        android:layout_width="34dp"
                         android:layout_height="34dp"
                         android:paddingLeft="0dp"
                         android:paddingRight="0dp"
@@ -337,10 +431,12 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
+            android:fadingEdgeLength="24dp"
             android:paddingLeft="36dp"
             android:paddingRight="36dp"
             android:paddingTop="32dp"
-            android:paddingBottom="28dp">
+            android:paddingBottom="28dp"
+            android:requiresFadingEdge="vertical">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -389,6 +485,7 @@
                             android:id="@+id/homeClock"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:fontFeatureSettings="tnum"
                             android:text="20:45"
                             android:textColor="?attr/ptInk"
                             android:textSize="24sp"
@@ -415,18 +512,34 @@
                         android:id="@+id/homeSearch"
                         android:layout_width="0dp"
                         android:layout_height="48dp"
-                        android:layout_marginEnd="8dp"
+                        android:layout_marginEnd="6dp"
                         android:layout_weight="1"
                         android:background="@drawable/hero_search_bg"
                         android:hint="Search or enter website URL"
                         android:imeOptions="actionGo"
                         android:inputType="textUri"
                         android:paddingLeft="18dp"
-                        android:paddingRight="18dp"
+                        android:paddingRight="14dp"
                         android:singleLine="true"
                         android:textColor="?attr/ptInk"
                         android:textColorHint="?attr/ptMute"
                         android:textSize="15sp" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/homeSearchClearBtn"
+                        android:layout_width="40dp"
+                        android:layout_height="48dp"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/hero_search_bg"
+                        android:contentDescription="Clear search"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp"
+                        android:padding="0dp"
+                        android:stateListAnimator="@null"
+                        android:text="×"
+                        android:textColor="?attr/ptMute"
+                        android:textSize="18sp"
+                        android:visibility="gone" />
 
                     <ImageButton
                         android:id="@+id/homeVoiceBtn"
@@ -448,10 +561,96 @@
                         android:text="Go" />
                 </LinearLayout>
 
-                <TextView
-                    style="@style/SectionLabel"
-                    android:layout_marginTop="28dp"
-                    android:text="Pinned Sites" />
+                <!-- Quick Chips Row: Paste & Go + Domain Suffixes -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/homePasteGoBtn"
+                        style="@style/ActionPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginEnd="8dp"
+                        android:paddingLeft="12dp"
+                        android:paddingRight="12dp"
+                        android:text="Paste &amp; Go"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/chipDotCom"
+                        style="@style/ActionPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="30dp"
+                        android:layout_marginEnd="6dp"
+                        android:paddingLeft="10dp"
+                        android:paddingRight="10dp"
+                        android:text=".com"
+                        android:textSize="11sp" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/chipDotIn"
+                        style="@style/ActionPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="30dp"
+                        android:layout_marginEnd="6dp"
+                        android:paddingLeft="10dp"
+                        android:paddingRight="10dp"
+                        android:text=".in"
+                        android:textSize="11sp" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/chipDotOrg"
+                        style="@style/ActionPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="30dp"
+                        android:layout_marginEnd="6dp"
+                        android:paddingLeft="10dp"
+                        android:paddingRight="10dp"
+                        android:text=".org"
+                        android:textSize="11sp" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/chipDotNet"
+                        style="@style/ActionPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="30dp"
+                        android:paddingLeft="10dp"
+                        android:paddingRight="10dp"
+                        android:text=".net"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="24dp"
+                    android:layout_marginBottom="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/SectionLabel"
+                        android:layout_width="0dp"
+                        android:layout_marginTop="0dp"
+                        android:layout_marginBottom="0dp"
+                        android:layout_weight="1"
+                        android:text="Pinned Sites" />
+
+                    <androidx.appcompat.widget.AppCompatButton
+                        android:id="@+id/homeAddPinBtn"
+                        style="@style/ActionPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:paddingLeft="12dp"
+                        android:paddingRight="12dp"
+                        android:text="+ Pin site"
+                        android:textSize="11sp" />
+                </LinearLayout>
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/bookmarksRecycler"
@@ -483,7 +682,9 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
+            android:fadingEdgeLength="24dp"
             android:padding="32dp"
+            android:requiresFadingEdge="vertical"
             android:visibility="gone">
 
             <LinearLayout
@@ -507,6 +708,22 @@
                         android:textColor="?attr/ptInk"
                         android:textSize="22sp"
                         android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/reopenTabBtn"
+                        style="@style/ActionPill"
+                        android:layout_width="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:text="Reopen closed"
+                        android:visibility="gone" />
+
+                    <Button
+                        android:id="@+id/closeAllRegularBtn"
+                        style="@style/ActionPill"
+                        android:layout_width="wrap_content"
+                        android:layout_marginEnd="8dp"
+                        android:text="Close all"
+                        android:visibility="gone" />
 
                     <Button
                         android:id="@+id/newTabBtn"
@@ -716,21 +933,45 @@
                     android:text="Clear all" />
             </LinearLayout>
 
-            <EditText
-                android:id="@+id/histSearch"
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="42dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:background="@drawable/hero_search_bg"
-                android:hint="Filter history"
-                android:imeOptions="actionSearch"
-                android:inputType="text"
-                android:paddingLeft="16dp"
-                android:paddingRight="16dp"
-                android:singleLine="true"
-                android:textColor="?attr/ptInk"
-                android:textColorHint="?attr/ptMute"
-                android:textSize="13sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/histSearch"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/hero_search_bg"
+                    android:hint="Filter history"
+                    android:imeOptions="actionSearch"
+                    android:inputType="text"
+                    android:paddingLeft="16dp"
+                    android:paddingRight="12dp"
+                    android:singleLine="true"
+                    android:textColor="?attr/ptInk"
+                    android:textColorHint="?attr/ptMute"
+                    android:textSize="13sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/histClearBtn"
+                    android:layout_width="38dp"
+                    android:layout_height="42dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/hero_search_bg"
+                    android:contentDescription="Clear filter"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:padding="0dp"
+                    android:stateListAnimator="@null"
+                    android:text="×"
+                    android:textColor="?attr/ptMute"
+                    android:textSize="18sp"
+                    android:visibility="gone" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/histEmptyText"
@@ -892,10 +1133,34 @@
                     android:background="@drawable/card_bg"
                     android:lineSpacingExtra="3dp"
                     android:padding="14dp"
-                    android:text="Prism Browser v7.0.0  ·  Android 5.0–17\nIncludes Light (White), Paper, Carbon, OLED, Slate, Espresso &amp; Pine themes.\nFor Android 4.x or ultra-low-RAM TVs, v3.0.0 (77 KB) remains on GitHub Releases."
+                    android:text="Prism Browser v7.1.0  ·  Android 5.0–17\nIncludes Light (White), Paper, Carbon, OLED, Slate, Espresso &amp; Pine themes.\nFor Android 4.x or ultra-low-RAM TVs, v3.0.0 (77 KB) remains on GitHub Releases."
                     android:textColor="?attr/ptMute"
                     android:textSize="11sp" />
             </LinearLayout>
         </ScrollView>
+
+        <!-- Sleek Themed Floating Toast Pill -->
+        <TextView
+            android:id="@+id/toastPill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="24dp"
+            android:background="@drawable/card_bg"
+            android:clickable="false"
+            android:elevation="20dp"
+            android:focusable="false"
+            android:importantForAccessibility="no"
+            android:maxWidth="520dp"
+            android:paddingLeft="18dp"
+            android:paddingRight="18dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:textColor="?attr/ptInk"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
     </FrameLayout>
 </LinearLayout>
